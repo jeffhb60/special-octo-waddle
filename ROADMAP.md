@@ -9,7 +9,7 @@ See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for
 | Phase | Original milestone | Status | Completion evidence |
 | --- | --- | --- | --- |
 | 0 — Foundation | Setup | In progress | Reproducible environment and smoke tests |
-| 1 — Pilot acquisition | M0 | Not started | Validated 2023–24 season |
+| 1 — Pilot acquisition | M0 | Implemented; verification pending | Validated 2023–24 season |
 | 2 — Historical collection | M1 | Not started | Validated season cache and coverage report |
 | 3 — Data and features | M2 | Not started | 22-feature export and leakage tests |
 | 4 — Models and validation | M3A–B | Not started | Frozen models and development metrics |
@@ -38,9 +38,10 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Dependencies:** Phase 0.
 
-- [ ] 1.1 Implement `acquire.py` using nba_api LeagueGameLog, team mode, 2023–24 regular season. Start with conservative pacing and record request parameters and retrieval times.
-- [ ] 1.2 Validate 2,460 team-game rows, 1,230 games, unique `(GAME_ID, TEAM_ID)`, two distinct opponents, complementary W/L, home/away labels and mirrored point differential.
-- [ ] 1.3 Write temporary Parquet, validate before promotion, test repeat execution and log anomalies, neutral-site handling, home-win diagnostic and elapsed time.
+- [x] 1.1 Implement `acquire.py` using nba_api LeagueGameLog, team mode, 2023–24 regular season. Start with conservative pacing and record request parameters and retrieval times.
+- [x] 1.2 Implement checks for 2,460 team-game rows, 1,230 games, unique `(GAME_ID, TEAM_ID)`, two distinct opponents, complementary W/L, home/away labels and mirrored point differential.
+- [x] 1.3 Implement temporary Parquet validation/promotion, cache reuse, attempt logging and neutral-site/home-win diagnostics; add offline tests.
+- [ ] 1.4 Run all tests and actual pilot twice, investigate diagnostics and record evidence in [docs/phase-1.md](docs/phase-1.md).
 
 **Deliverables:** `data/seasons/2023-24.parquet`, `status.csv` and validation log.
 

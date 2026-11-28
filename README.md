@@ -27,6 +27,19 @@ uv run --locked pytest -q
 
 The same uv commands work on macOS/Linux. `uv lock` is required on the first setup because the delivered scaffold does not yet have a resolved lock. Commit `uv.lock` once generated and tested; later checkouts should run `uv sync --locked` (not regenerate the lock). If dependencies cannot resolve, record the error and update the Python pin or dependency specification deliberately before retrying.
 
+## Phase 1 — pilot acquisition
+
+See [Phase 1 acceptance record](docs/phase-1.md) for the run procedure, validation contract and evidence. From the repository root on Windows:
+
+```powershell
+uv sync --locked
+uv run --locked pytest -q
+$env:PYTHONPATH = "$PWD\src"
+uv run --locked python -m nba_forecasting.acquire
+```
+
+Repeat the acquisition command to verify the cache without a new request. Use `--force` only for a deliberate refresh. Generated data and status reports remain local.
+
 ## Repository layout
 
 ```text
@@ -50,11 +63,11 @@ uv.lock                       # generated locally, commit after testing
 
 ## Commands and future stage contracts
 
-The only implemented command is the Phase 0 test suite. Later phases will implement the following proposed module commands (not available yet). Run from repository root; source imports for tests are configured in pyproject.toml. Future CLI entry points may be registered when implemented.
+The Phase 0 test suite and Phase 1 acquisition CLI are implemented. Later commands in the table are planned. Run from repository root; source imports for tests are configured in pyproject.toml. Future CLI entry points may be registered when implemented.
 
 | Phase | Proposed module | Output |
 |---|---|---|
-| 1–2 | `nba_forecasting.acquire` | `data/seasons/{season}.parquet`, status.csv |
+| 1 (pilot implemented; bulk in Phase 2) | `nba_forecasting.acquire` | `data/seasons/{season}.parquet`, status.csv |
 | 3 | `nba_forecasting.build` | `data/nba.duckdb`, `data/features.parquet` |
 | 4 | `nba_forecasting.train` | `artifacts/` models, metrics, run metadata |
 | 5 | `nba_forecasting.predict` | `data/predictions.parquet`, verdict |
