@@ -1,0 +1,21 @@
+[project]
+schema_version = "1"
+feature_version = "1"
+seed = 42
+
+[paths]
+seasons = "data/seasons"
+database = "data/nba.duckdb"
+features = "data/features.parquet"
+predictions = "data/predictions.parquet"
+artifacts = "artifacts"
+
+[acquisition]
+pilot_season = "2023-24"
+season_type = "Regular Season"
+request_delay_seconds = 1.0
+
+[features]
+rolling_windows = [3, 5, 10]
+minimum_prior_games = 10
+rest_cap_days = 7
