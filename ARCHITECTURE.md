@@ -1,6 +1,6 @@
 # Architecture
 
-**Design:** Revision 2 (November 2026) · **Implementation status:** Phase 0 scaffold only.
+**Design:** (November 2026) · **Implementation status:** Phase 0 scaffold only.
 
 The NBA Forecasting project is a single-machine, file-mediated research prototype. Its purpose is to determine whether free NBA game data and simple statistical models justify investment in a production forecasting platform. For implementation order and gates, see [ROADMAP.md](ROADMAP.md).
 
@@ -95,6 +95,10 @@ Start with 2023–24 regular-season team-mode LeagueGameLog; validate 2,460 team
 Target completed seasons from 1986–87 onward. Use conservative pacing (initially one second, jitter 0.8–1.5 seconds for bulk), bounded exponential backoff, independent retries and temporary writes promoted only after validation. Validate season-specific totals, not a universal 82-game formula. Only skip verified completed files; maintain separate refreshable active-season snapshots. Document data gaps, anomalies, source coverage and retrieval provenance.
 
 Pair opposing records by GAME_ID, not TEAM_ID. Use stable TEAM_ID for histories and MATCHUP for nominal home/away. Track known neutral sites; exclude those games from primary evaluation while retaining their completed results in team histories. Report them separately.
+
+### Phase 1 implementation boundary
+
+`acquire.py` owns the single-season CLI, NBA request, cache, Parquet publication and attempt log. `game_log_validation.py` validates the 2023–24 raw data contract. The pilot uses one request with nba_api's maintained headers, at least one-second pacing and a 60-second timeout; bounded automatic retry and general season support are deferred to Phase 2. Existing cache files are validated before reuse; explicit refresh failures preserve the previous file. A per-attempt `status.csv` records checksum, timestamps and errors; `2023-24.validation.json` records the latest detailed validation including known neutral-site IDs. Actual source reliability remains to be verified. See [Phase 1 acceptance record](docs/phase-1.md).
 
 ## 6. Feature engineering and temporal integrity
 

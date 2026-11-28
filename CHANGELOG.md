@@ -6,6 +6,9 @@ Notable changes to this project are documented here. This file follows the [Keep
 
 ### Added
 
+- Phase 1 single-season acquisition CLI, strict team-game validation, atomic validated Parquet output, cached revalidation, request status CSV and diagnostic JSON.
+- Offline synthetic pilot tests and [Phase 1 acceptance record](docs/phase-1.md). Real NBA acquisition and dependency-backed tests remain pending local verification.
+
 - Phase 0 repository scaffold: Python 3.13.5 pin, uv dependency specification, centralized TOML configuration and source/test directories.
 - Configuration, artifact path and unique run-ID utilities.
 - Synthetic team-game fixture and five automated tests, including dependency imports and a DuckDB/Parquet round trip.
