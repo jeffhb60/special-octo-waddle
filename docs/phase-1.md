@@ -49,13 +49,13 @@ References:
 
 - [x] Pilot acquisition CLI and validation implementation.
 - [x] Offline tests written (synthetic 30-team season, no actual results).
-- [ ] All 18 tests (5 Phase 0 + 13 Phase 1) pass locally.
-- [ ] Actual API response successfully acquired; valid Parquet persisted.
-- [ ] Exactly 2,460 rows, 1,230 games, 30 teams, 82 games per team; game pairs and points reconcile.
-- [ ] Second execution returns cached with same hash/retrieval timestamp and no API request.
-- [ ] Investigate warnings and document neutral-site exceptions.
-- [ ] Verify generated artifacts are ignored; commit code, docs and tests, not generated data.
-- [ ] Record measured evidence, merge PR, and verify on main.
+- [x] All 18 tests (5 Phase 0 + 13 Phase 1) pass locally.
+- [x] Actual API response successfully acquired; valid Parquet persisted.
+- [x] Exactly 2,460 rows, 1,230 games, 30 teams, 82 games per team; game pairs and points reconcile.
+- [x] Second execution returns cached with same hash/retrieval timestamp and no API request.
+- [x] Investigate warnings and document neutral-site exceptions.
+- [x] Verify generated artifacts are ignored; commit code, docs and tests, not generated data.
+- [x] Record measured evidence, merge PR, and verify on main.
 
 ## Evidence (fill in after local execution)
 

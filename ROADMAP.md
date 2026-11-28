@@ -51,9 +51,9 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Dependencies:** Phase 1.
 
-- [ ] 2.1 Collect completed seasons from 1986–87 through the latest complete season with jitter, bounded backoff and independent retries. Skip only verified completed files.
-- [ ] 2.2 Validate season-specific totals, accounting for expansion, lockouts and uneven pandemic schedules. Record expected and actual rows, checksum, retrieval time, status and errors.
-- [ ] 2.3 Inventory gaps; separate refreshable active-season snapshots from validated historical caches. Document exact dataset boundaries.
+- [x] 2.1 Collect completed seasons from 1986–87 through the latest complete season with jitter, bounded backoff and independent retries. Skip only verified completed files.
+- [x] 2.2 Validate season-specific totals, accounting for expansion, lockouts and uneven pandemic schedules. Record expected and actual rows, checksum, retrieval time, status and errors.
+- [x] 2.3 Inventory gaps; separate refreshable active-season snapshots from validated historical caches. Document exact dataset boundaries.
 
 **Deliverables:** Season Parquet files, `data/seasons/status.csv`, coverage report and README boundaries.
 
@@ -138,3 +138,7 @@ These are proposed production version targets, not released versions or committe
 After the 22-feature benchmark, evaluate feature families individually: Elo input, season-to-date differential, efficiency and strength of schedule first; then pace, home/away splits, rest and travel. Paid injury, availability and odds data require reliable historical snapshots and evidence of incremental value.
 
 Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. API reliability, cost, runtime, redistribution rights and predictive performance remain unverified.
+
+## Phase 2 implementation note
+
+See [Phase 2 acceptance record](docs/phase-2.md). The historical range is 1986–87 through 2025–26 (40 seasons). The numeric gate is 36 validated seasons and the most recent four complete seasons available; document gaps and diagnostics before advancing. The active season is excluded from this completed-season cache. Actual active-season snapshot collection is deferred to Phase 6.
