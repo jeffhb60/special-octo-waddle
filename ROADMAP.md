@@ -24,11 +24,11 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 **Dependencies:** None.
 
 - [x] 0.1 Create the repository scaffold, README, ignore rules, Python pin and dependency specification.
-- [ ] 0.1 Generate and commit `uv.lock`; install the locked environment.
+- [x] 0.1 Generate and commit `uv.lock`; install the locked environment.
 - [x] 0.2 Establish source/test/data/artifact directories and centralized configuration.
 - [x] 0.2 Add changelog, roadmap and architecture documentation.
 - [x] 0.3 Implement run IDs (`run_metadata.py`), configuration and artifact paths (`config.py`), fixture and smoke tests.
-- [ ] 0.3 Run the full test suite and record clean-checkout verification.
+- [x] 0.3 Run the full test suite and record clean-checkout verification.
 
 **Deliverables:** Repository scaffold, dependency lock, documentation and test suite.
 
@@ -41,7 +41,7 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 - [x] 1.1 Implement `acquire.py` using nba_api LeagueGameLog, team mode, 2023–24 regular season. Start with conservative pacing and record request parameters and retrieval times.
 - [x] 1.2 Implement checks for 2,460 team-game rows, 1,230 games, unique `(GAME_ID, TEAM_ID)`, two distinct opponents, complementary W/L, home/away labels and mirrored point differential.
 - [x] 1.3 Implement temporary Parquet validation/promotion, cache reuse, attempt logging and neutral-site/home-win diagnostics; add offline tests.
-- [ ] 1.4 Run all tests and actual pilot twice, investigate diagnostics and record evidence in [docs/phase-1.md](docs/phase-1.md).
+- [x] 1.4 Run all tests and actual pilot twice, investigate diagnostics and record evidence in [docs/phase-1.md](docs/phase-1.md).
 
 **Deliverables:** `data/seasons/2023-24.parquet`, `status.csv` and validation log.
 
