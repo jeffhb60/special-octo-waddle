@@ -79,3 +79,7 @@ The Phase 0 test suite and Phase 1 acquisition CLI are implemented. Later comman
 ## Phase 0 gate
 
 From a clean checkout with the committed lock, `uv sync --locked` and `uv run --locked pytest -q` must succeed. The smoke suite imports all dependencies and round-trips a synthetic fixture through Parquet and an on-disk DuckDB in a temporary directory; it checks record counts, key types, and values. Record the outcome in `docs/phase-0.md`. Do not start acquisition until this gate is verified.
+
+## Phase 2 — historical data collection
+
+See [Phase 2 acceptance record](docs/phase-2.md) for commands, validation rules, and verification. The default bulk command targets completed seasons 1986–87 through 2025–26. Run `uv run --locked python -m nba_forecasting.bulk_acquire` after setting `PYTHONPATH` as above. Use `--report-only` to inspect the cache without API traffic. Keep all generated datasets and reports local. Historical collection is not verified until the full-range coverage gate passes.

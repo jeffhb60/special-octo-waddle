@@ -153,3 +153,7 @@ Prototype targets: laptop CPU, no GPU, less than 1 GB core storage, $0 training 
 ## 10. Documentation maintenance
 
 Update this file when a design decision or interface contract changes; update ROADMAP.md when phase scope/status or gates change; update CHANGELOG.md for implemented changes. Keep README.md focused on setup and usage. Record measured evidence in phase acceptance records rather than representing plans as completed work.
+
+## Phase 2 acquisition extension
+
+`season_rules.py` defines independent completed-season expectations; `game_log_validation.py` validates each season; `acquire.py` generalizes acquisition, caching and atomic Parquet publication; `bulk_acquire.py` handles retries, sequential collection and coverage. Existing Phase 1 CSV history and Parquet contracts are preserved. The full-range `data/seasons/coverage.json` lists independently validated files, hashes, gaps, column/type drift, diagnostics and the numeric gate. Phase 3 must consume the verified inventory only. Active-season files are out of scope and must be separated from completed history. The known neutral-site inventory is incomplete; see [Phase 2](docs/phase-2.md).

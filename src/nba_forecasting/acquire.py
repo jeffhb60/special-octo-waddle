@@ -1,4 +1,4 @@
-"""Acquire and validate one completed NBA regular season (Phase 1 only)."""
+"""Acquire and validate one completed NBA regular season."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +16,8 @@ from importlib.metadata import PackageNotFoundError, version
 import pandas as pd
 
 from .config import ROOT, artifact_paths, load_config
-from .game_log_validation import PILOT_SEASON, normalize_game_log, validate_pilot
+from .game_log_validation import PILOT_SEASON, normalize_game_log, validate_season
+from .season_rules import season_rule
 
 LOG = logging.getLogger(__name__)
 PARAMETERS = {'season': PILOT_SEASON, 'season_type_all_star': 'Regular Season',
@@ -29,12 +30,23 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def fetch_game_log(delay: float) -> pd.DataFrame:
+def fetch_game_log(delay: float, season: str = PILOT_SEASON) -> pd.DataFrame:
     """One bounded request using nba_api's maintained default headers."""
     from nba_api.stats.endpoints.leaguegamelog import LeagueGameLog
-    time.sleep(max(1.0, delay))
-    endpoint = LeagueGameLog(**PARAMETERS, timeout=60)
-    return endpoint.league_game_log.get_data_frame()
+    from nba_api.stats.library.http import NBAStatsHTTP
+    # nba_api 1.12.0 normally parses response bodies before surfacing HTTP errors.
+    # A temporary Requests hook preserves the actual status and Retry-After header.
+    session = NBAStatsHTTP.get_session()
+    def check_status(response, *args, **kwargs):
+        response.raise_for_status()
+    hooks = session.hooks.setdefault('response', [])
+    hooks.append(check_status)
+    try:
+        time.sleep(max(1.0, delay))
+        endpoint = LeagueGameLog(**dict(PARAMETERS, season=season), timeout=60)
+        return endpoint.league_game_log.get_data_frame()
+    finally:
+        hooks.remove(check_status)
 
 
 def sha256(path: Path) -> str:
@@ -54,7 +66,7 @@ def validate_parquet_schema(path: Path) -> None:
         raise ValueError('GAME_DATE must be a Parquet date')
 
 
-def write_validated_parquet(frame: pd.DataFrame, target: Path) -> dict:
+def write_validated_parquet(frame: pd.DataFrame, target: Path, season: str = PILOT_SEASON) -> dict:
     """Write in the same directory, verify actual bytes, then atomically replace."""
     with tempfile.NamedTemporaryFile(dir=target.parent, suffix='.tmp', delete=False) as stream:
         temp = Path(stream.name)
@@ -62,7 +74,7 @@ def write_validated_parquet(frame: pd.DataFrame, target: Path) -> dict:
         frame.to_parquet(temp, engine='pyarrow', index=False)
         validate_parquet_schema(temp)
         restored = pd.read_parquet(temp, engine='pyarrow')
-        report = validate_pilot(restored)
+        report = validate_season(restored, season)
         pd.testing.assert_frame_equal(frame, restored, check_dtype=False)
         temp.replace(target)
         return report
@@ -79,49 +91,66 @@ def append_status(path: Path, row: dict) -> None:
         writer.writerow({key: row.get(key, '') for key in STATUS_FIELDS})
 
 
-def prior_retrieval(path: Path, digest: str) -> str:
+def prior_retrieval(path: Path, digest: str, season: str = PILOT_SEASON) -> str:
     if path.exists():
         with path.open(encoding='utf-8', newline='') as stream:
             rows = list(csv.DictReader(stream))
         for row in reversed(rows):
-            if row.get('sha256') == digest and row.get('status') == 'acquired':
+            if row.get('season') == season and row.get('sha256') == digest and row.get('status') == 'acquired':
                 return row.get('retrieved_at_utc', '')
     return ''
 
 
-def acquire_pilot(root: Path = ROOT, *, force: bool = False) -> dict:
+def inspect_cache(target: Path, status_path: Path, season: str) -> dict:
+    """Verify actual bytes against acquisition history and season invariants."""
+    validate_parquet_schema(target)
+    result = validate_season(pd.read_parquet(target, engine='pyarrow'), season)
+    digest = sha256(target)
+    retrieved = prior_retrieval(status_path, digest, season)
+    if not retrieved:
+        raise ValueError('Cache has no matching acquired SHA-256 and retrieval timestamp; inspect or refresh explicitly')
+    return dict(result, sha256=digest, retrieved_at_utc=retrieved)
+
+
+def acquire_season(season: str, root: Path = ROOT, *, force: bool = False, fetch=None, repair_invalid: bool = False) -> dict:
     config = load_config(root)['acquisition']
-    if config['pilot_season'] != PILOT_SEASON or config['season_type'] != 'Regular Season':
-        raise ValueError('Phase 1 supports only the 2023-24 regular season')
+    rule = season_rule(season)
+    if config['season_type'] != 'Regular Season':
+        raise ValueError('Only completed regular seasons are supported')
     directory = artifact_paths(root)['seasons']
     directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f'{PILOT_SEASON}.parquet'
+    target = directory / f'{season}.parquet'
     status_path = directory / 'status.csv'
-    log_path = directory / f'{PILOT_SEASON}.validation.json'
+    log_path = directory / f'{season}.validation.json'
     started = time.monotonic()
-    result = {'season': PILOT_SEASON, 'parameters': PARAMETERS.copy(),
+    result = {'season': season, 'parameters': dict(PARAMETERS, season=season),
+              'expected_rows': rule.rows, 'expected_games': rule.games,
               'endpoint': 'LeagueGameLog', 'file': target.name}
     try:
-        if target.exists() and not force:
-            LOG.info('Validating cached file; no API request')
-            validate_parquet_schema(target)
-            result.update(validate_pilot(pd.read_parquet(target, engine='pyarrow')))
-            digest = sha256(target)
-            result.update(status='cached', sha256=digest,
-                          retrieved_at_utc=prior_retrieval(status_path, digest))
-            if not result['retrieved_at_utc']:
-                result['warnings'].append('Cached file has no matching acquisition provenance; inspect or refresh with --force.')
-        else:
-            LOG.info('Requesting NBA team game logs for %s', PILOT_SEASON)
-            raw = fetch_game_log(float(config['request_delay_seconds']))
+        use_cache = target.exists() and not force
+        if use_cache:
+            try:
+                LOG.info('Validating cached file for %s; no API request', season)
+                result.update(inspect_cache(target, status_path, season))
+                result['status'] = 'cached'
+            except Exception as exc:
+                if not repair_invalid:
+                    raise
+                LOG.warning('Invalid cache for %s; attempting validated replacement: %s', season, exc)
+                use_cache = False
+        if not use_cache:
+            LOG.info('Requesting NBA team game logs for %s', season)
+            delay = float(config['request_delay_seconds'])
+            raw = fetch(delay) if fetch is not None else (
+                fetch_game_log(delay) if season == PILOT_SEASON else fetch_game_log(delay, season))
             result['retrieved_at_utc'] = utc_now()
             try:
                 result['nba_api_version'] = version('nba_api')
             except PackageNotFoundError:
                 result['nba_api_version'] = 'unavailable'
             frame = normalize_game_log(raw)
-            result.update(validate_pilot(frame))
-            result.update(write_validated_parquet(frame, target))
+            result.update(validate_season(frame, season))
+            result.update(write_validated_parquet(frame, target, season))
             result.update(status='acquired', sha256=sha256(target))
     except Exception as exc:
         result.update(status='failed', error=f'{type(exc).__name__}: {exc}')
@@ -138,13 +167,21 @@ def acquire_pilot(root: Path = ROOT, *, force: bool = False) -> dict:
     return result
 
 
+def acquire_pilot(root: Path = ROOT, *, force: bool = False) -> dict:
+    """Preserve the original Phase 1 function and default command."""
+    if load_config(root)['acquisition']['pilot_season'] != PILOT_SEASON:
+        raise ValueError('Unexpected pilot season configuration')
+    return acquire_season(PILOT_SEASON, root, force=force)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--season', default=PILOT_SEASON, help='Completed season, e.g. 1998-99')
     parser.add_argument('--force', action='store_true', help='Refresh cache; retain old file if validation fails')
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
     try:
-        result = acquire_pilot(force=args.force)
+        result = acquire_season(args.season, force=args.force)
     except Exception as exc:
         LOG.error('%s: %s', type(exc).__name__, exc)
         return 1
