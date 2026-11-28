@@ -17,6 +17,23 @@ NEUTRAL_GAMES = {
     ('2024-01-11', frozenset(('BKN', 'CLE'))): 'Paris',
 }
 
+# Reviewed exceptions: IDs and matchups observed in the live diagnostic, venues
+# corroborated by the NBA schedule. Do not accept an arbitrary same-marker pair.
+AMBIGUOUS_NEUTRAL_GAMES = {
+    '0022400147': ('2024-11-02', frozenset(('MIA', 'WAS')), 'Mexico City'),
+    '0022401229': ('2024-12-14', frozenset(('MIL', 'ATL')), 'Las Vegas'),
+    '0022401230': ('2024-12-14', frozenset(('HOU', 'OKC')), 'Las Vegas'),
+    '0022400621': ('2025-01-23', frozenset(('IND', 'SAS')), 'Paris'),
+    '0022400633': ('2025-01-25', frozenset(('IND', 'SAS')), 'Paris'),
+    '0022500147': ('2025-11-01', frozenset(('DET', 'DAL')), 'Mexico City'),
+    '0022501229': ('2025-12-13', frozenset(('ORL', 'NYK')), 'Las Vegas'),
+    '0022501230': ('2025-12-13', frozenset(('OKC', 'SAS')), 'Las Vegas'),
+    '0022500578': ('2026-01-15', frozenset(('MEM', 'ORL')), 'Berlin'),
+    '0022500602': ('2026-01-18', frozenset(('MEM', 'ORL')), 'London'),
+}
+CANCELED_GAME_ID = '0021201214'
+
+
 class ValidationError(ValueError):
     """A season does not satisfy the raw data contract."""
 
@@ -26,13 +43,42 @@ def require(condition: bool, message: str) -> None:
         raise ValidationError(message)
 
 
+def check_required_fields(frame: pd.DataFrame) -> None:
+    require(frame.columns.is_unique, 'Duplicate column names')
+    missing = set(REQUIRED) - set(frame.columns)
+    require(not missing, f'Missing required columns: {sorted(missing)}')
+    counts = frame[list(REQUIRED)].isna().sum()
+    nulls = {col: int(n) for col, n in counts.items() if n}
+    require(not nulls, f'Null required field(s): {nulls}')
+
+
+def exclude_canceled_placeholder(raw: pd.DataFrame, season: str) -> tuple[pd.DataFrame, list[dict]]:
+    """Remove only the documented, exact unplayed IND/BOS placeholder pair."""
+    require(raw.columns.is_unique, 'Duplicate column names')
+    require(set(REQUIRED).issubset(raw.columns), 'Missing required columns')
+    if season != '2012-13':
+        return raw, []
+    mask = raw['GAME_ID'].astype('string').str.zfill(10).eq(CANCELED_GAME_ID).fillna(False)
+    pair = raw.loc[mask]
+    if pair.empty:
+        return raw, []
+    expected = {('IND', '1610612754', 'IND @ BOS'), ('BOS', '1610612738', 'BOS vs. IND')}
+    observed = set(zip(pair['TEAM_ABBREVIATION'], pair['TEAM_ID'].astype('string'), pair['MATCHUP']))
+    require(len(pair) == 2 and observed == expected
+            and pair['SEASON_ID'].astype('string').eq('22012').fillna(False).all()
+            and pd.to_datetime(pair['GAME_DATE'], errors='coerce').dt.date.eq(date(2013, 4, 16)).all()
+            and pair['WL'].isna().all()
+            and pd.to_numeric(pair['PTS'], errors='coerce').eq(0).fillna(False).all()
+            and pd.to_numeric(pair['PLUS_MINUS'], errors='coerce').eq(0).fillna(False).all(),
+            f'Canceled game {CANCELED_GAME_ID} differs from reviewed placeholder; investigate')
+    return raw.loc[~mask].copy(), [{'game_id': CANCELED_GAME_ID, 'date': '2013-04-16',
+            'rows_removed': 2, 'reason': 'Officially canceled; never played'}]
+
+
 def normalize_game_log(raw: pd.DataFrame) -> pd.DataFrame:
     """Preserve source fields; normalize identifiers and calendar date only."""
-    require(raw.columns.is_unique, 'Duplicate column names')
-    missing = set(REQUIRED) - set(raw.columns)
-    require(not missing, f'Missing required columns: {sorted(missing)}')
+    check_required_fields(raw)
     frame = raw.copy()
-    require(not frame[list(REQUIRED)].isna().any().any(), 'Null required field')
     for col in ('SEASON_ID', 'GAME_ID', 'TEAM_ID'):
         frame[col] = frame[col].astype('string')
         require(frame[col].str.fullmatch(r'\d+').all(), f'Invalid {col}')
@@ -53,9 +99,7 @@ def normalize_game_log(raw: pd.DataFrame) -> pd.DataFrame:
 def validate_season(frame: pd.DataFrame, season: str) -> dict:
     """Strict structural checks; nominal home-win rate is diagnostic, not a gate."""
     rule = season_rule(season)
-    require(frame.columns.is_unique, 'Duplicate column names')
-    require(set(REQUIRED).issubset(frame.columns), 'Missing required columns')
-    require(not frame[list(REQUIRED)].isna().any().any(), 'Null required field')
+    check_required_fields(frame)
     require(len(frame) == rule.rows, f'Expected {rule.rows} rows; got {len(frame)}')
     require(frame['SEASON_ID'].eq(f'2{rule.year}').all(), 'Unexpected SEASON_ID')
     require(frame['GAME_ID'].str.fullmatch(rf'002{rule.year%100:02}\d{{5}}').all(), 'Non-regular-season GAME_ID')
@@ -81,33 +125,51 @@ def validate_season(frame: pd.DataFrame, season: str) -> dict:
     require(len(groups) == rule.games and groups.size().eq(2).all(), f'Expected {rule.games} two-row games')
     require(groups['GAME_DATE'].nunique().eq(1).all(), 'Opponents disagree on date')
     require(groups['WL'].nunique().eq(2).all(), 'Opponents disagree on win/loss')
-    require(groups['_venue'].nunique().eq(2).all(), 'Missing home/away pair')
-    home = data[data['_venue'].eq('vs.')].set_index('GAME_ID').sort_index()
-    away = data[data['_venue'].eq('@')].set_index('GAME_ID').sort_index()
-    require(home['_opponent'].eq(away['TEAM_ABBREVIATION']).all() and
-            away['_opponent'].eq(home['TEAM_ABBREVIATION']).all(), 'Opponent mismatch')
-    margin = home['PTS'] - away['PTS']
+    # Validate both opponents using a stable ordering independent of venue.
+    ordered = data.sort_values(['GAME_ID', 'TEAM_ID'])
+    first = ordered.iloc[::2].set_index('GAME_ID')
+    second = ordered.iloc[1::2].set_index('GAME_ID')
+    require(first['_opponent'].eq(second['TEAM_ABBREVIATION']).all() and
+            second['_opponent'].eq(first['TEAM_ABBREVIATION']).all(), 'Opponent mismatch')
+    margin = first['PTS'] - second['PTS']
     require(margin.ne(0).all(), 'Tied final score')
-    require(home['PLUS_MINUS'].eq(margin).all() and away['PLUS_MINUS'].eq(-margin).all(), 'Point differential mismatch')
-    require(home['WL'].eq('W').eq(margin.gt(0)).all(), 'Winner disagrees with score')
+    require(first['PLUS_MINUS'].eq(margin).all() and second['PLUS_MINUS'].eq(-margin).all(), 'Point differential mismatch')
+    require(first['WL'].eq('W').eq(margin.gt(0)).all(), 'Winner disagrees with score')
+    ambiguous_ids = set(first.index[first['_venue'].eq(second['_venue'])])
     neutral = []
     found = set()
-    for game_id, row in home.iterrows():
+    for game_id, row in first.iterrows():
         key = (str(row['GAME_DATE']), frozenset((row['TEAM_ABBREVIATION'], row['_opponent'])))
+        reviewed = AMBIGUOUS_NEUTRAL_GAMES.get(str(game_id))
+        if reviewed is not None:
+            require(key == reviewed[:2], f'Known neutral game {game_id} identity mismatch')
+            neutral.append({'game_id': str(game_id), 'date': key[0], 'venue': reviewed[2]})
+        if game_id in ambiguous_ids:
+            require(reviewed is not None and row['_venue'] == '@', f'Missing home/away pair: {game_id}')
         if season == '2019-20' and date(2020,7,30) <= row['GAME_DATE'] <= date(2020,8,14):
             neutral.append({'game_id': str(game_id), 'date': key[0], 'venue': 'Orlando bubble'})
         if season == PILOT_SEASON and key in NEUTRAL_GAMES:
             found.add(key)
             neutral.append({'game_id': str(game_id), 'date': key[0], 'venue': NEUTRAL_GAMES[key]})
+    # The nominal rate includes neutral games with a conventional pairing, but
+    # excludes games without a uniquely identified nominal home team.
+    home = data[data['_venue'].eq('vs.') & ~data['GAME_ID'].isin(ambiguous_ids)]
     warnings = [f'Known neutral game not matched: {day} {sorted(teams)}'
                 for day, teams in sorted(set(NEUTRAL_GAMES)-found, key=lambda x: (x[0], sorted(x[1])))] if season == PILOT_SEASON else []
+    expected_neutral_ids = {gid for gid in AMBIGUOUS_NEUTRAL_GAMES if gid.startswith(f'002{rule.year%100:02}')}
+    missing_neutral_ids = expected_neutral_ids - set(first.index)
+    if missing_neutral_ids:
+        warnings.append(f'Known neutral games not matched: {sorted(missing_neutral_ids)}; investigate.')
     if season == '2019-20' and len(neutral) != 88:
         warnings.append(f'Expected 88 bubble seeding games; found {len(neutral)}; investigate.')
-    rate = float(home['WL'].eq('W').mean())
-    if not 0.54 <= rate <= 0.58:
-        warnings.append('Nominal home-win rate outside expected diagnostic range (0.54–0.58); investigate, do not silently discard games.')
+    rate = float(home['WL'].eq('W').mean()) if len(home) else None
+    if rate is None:
+        warnings.append('No uniquely designated nominal home teams; home-win rate undefined.')
+    elif not 0.50 <= rate <= 0.70:
+        warnings.append('Nominal home-win rate outside broad historical diagnostic range (0.50-0.70); investigate, do not silently discard games.')
     return {'rows': len(frame), 'games': len(groups), 'teams': len(counts),
-            'nominal_home_win_rate': rate, 'known_neutral_games': neutral,
+            'nominal_home_win_rate': rate, 'nominal_home_win_denominator': len(home),
+            'ambiguous_venue_game_ids': sorted(ambiguous_ids), 'known_neutral_games': neutral,
             'warnings': warnings, 'expected_rows': rule.rows, 'expected_games': rule.games,
             'columns': sorted(frame.columns), 'dtypes': {c: str(t) for c,t in frame.dtypes.items()}, 'optional_null_counts': {
                 col: int(frame[col].isna().sum()) for col in frame.columns

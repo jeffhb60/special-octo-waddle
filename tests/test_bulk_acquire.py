@@ -77,7 +77,8 @@ def test_hash_provenance(root):
 
 def test_historical_round_trip(root,monkeypatch,pilot_raw):
     raw=pilot_raw.copy(); raw['SEASON_ID']=22024
-    raw['GAME_ID']='00224'+raw['GAME_ID'].str[5:]
+    # Synthetic IDs must not collide with reviewed real neutral-site IDs.
+    raw['GAME_ID']='00224'+(raw['GAME_ID'].str[5:].astype(int)+2000).astype(str).str.zfill(5)
     raw['GAME_DATE']=(pd.to_datetime(raw['GAME_DATE']) + pd.DateOffset(years=1)).dt.strftime('%Y-%m-%d')
     calls=[]
     def fetch(delay,season): calls.append(season); return raw

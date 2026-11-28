@@ -16,7 +16,7 @@ from importlib.metadata import PackageNotFoundError, version
 import pandas as pd
 
 from .config import ROOT, artifact_paths, load_config
-from .game_log_validation import PILOT_SEASON, normalize_game_log, validate_season
+from .game_log_validation import PILOT_SEASON, exclude_canceled_placeholder, normalize_game_log, validate_season
 from .season_rules import season_rule
 
 LOG = logging.getLogger(__name__)
@@ -109,6 +109,17 @@ def inspect_cache(target: Path, status_path: Path, season: str) -> dict:
     retrieved = prior_retrieval(status_path, digest, season)
     if not retrieved:
         raise ValueError('Cache has no matching acquired SHA-256 and retrieval timestamp; inspect or refresh explicitly')
+    # Source-only exclusions are not reconstructible from the cleaned Parquet.
+    # Carry the original audit metadata forward only when its hash and retrieval
+    # timestamp match the independently verified cache provenance.
+    try:
+        prior = json.loads(target.with_suffix('.validation.json').read_text(encoding='utf-8'))
+        if prior.get('sha256') == digest and prior.get('retrieved_at_utc') == retrieved:
+            for key in ('source_rows', 'source_exclusions'):
+                if key in prior:
+                    result[key] = prior[key]
+    except (OSError, ValueError, AttributeError):
+        pass
     return dict(result, sha256=digest, retrieved_at_utc=retrieved)
 
 
@@ -148,6 +159,9 @@ def acquire_season(season: str, root: Path = ROOT, *, force: bool = False, fetch
                 result['nba_api_version'] = version('nba_api')
             except PackageNotFoundError:
                 result['nba_api_version'] = 'unavailable'
+            result['source_rows'] = len(raw)
+            raw, exclusions = exclude_canceled_placeholder(raw, season)
+            result['source_exclusions'] = exclusions
             frame = normalize_game_log(raw)
             result.update(validate_season(frame, season))
             result.update(write_validated_parquet(frame, target, season))
