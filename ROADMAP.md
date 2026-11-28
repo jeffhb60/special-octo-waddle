@@ -1,0 +1,139 @@
+# Roadmap
+
+**Status:** Phase 0 in progress. This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
+
+See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for actual changes.
+
+## Milestones
+
+| Phase | Original milestone | Status | Completion evidence |
+| --- | --- | --- | --- |
+| 0 — Foundation | Setup | In progress | Reproducible environment and smoke tests |
+| 1 — Pilot acquisition | M0 | Not started | Validated 2023–24 season |
+| 2 — Historical collection | M1 | Not started | Validated season cache and coverage report |
+| 3 — Data and features | M2 | Not started | 22-feature export and leakage tests |
+| 4 — Models and validation | M3A–B | Not started | Frozen models and development metrics |
+| 5 — Locked backtest | M4 | Not started | Final metrics and investment verdict |
+| 6 — Live forecasting | M4B | Not started | Preserved pre-tip forecasts and live scores |
+| 7 — Optional dashboard | M5 | Not started | Read-only Streamlit app |
+
+Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict; Phase 7 may run alongside it once the prediction contract is stable. Do not advance through a failed gate. Record commands, test outputs, artifact paths, commit IDs and outstanding issues at every gate. A checked task means implementation exists; the phase is only verified once its gate passes.
+
+## Phase 0 — Project foundation
+
+**Dependencies:** None.
+
+- [x] 0.1 Create the repository scaffold, README, ignore rules, Python pin and dependency specification.
+- [ ] 0.1 Generate and commit `uv.lock`; install the locked environment.
+- [x] 0.2 Establish source/test/data/artifact directories and centralized configuration.
+- [x] 0.2 Add changelog, roadmap and architecture documentation.
+- [x] 0.3 Implement run IDs (`run_metadata.py`), configuration and artifact paths (`config.py`), fixture and smoke tests.
+- [ ] 0.3 Run the full test suite and record clean-checkout verification.
+
+**Deliverables:** Repository scaffold, dependency lock, documentation and test suite.
+
+**Exit gate:** `uv sync --locked` and `uv run --locked pytest -q` pass from a clean checkout; record evidence in [docs/phase-0.md](docs/phase-0.md). The three configuration and run-ID tests are implemented; see the acceptance record for verification results. Full smoke tests and dependency resolution remain required.
+
+## Phase 1 — Single-season acquisition pilot
+
+**Dependencies:** Phase 0.
+
+- [ ] 1.1 Implement `acquire.py` using nba_api LeagueGameLog, team mode, 2023–24 regular season. Start with conservative pacing and record request parameters and retrieval times.
+- [ ] 1.2 Validate 2,460 team-game rows, 1,230 games, unique `(GAME_ID, TEAM_ID)`, two distinct opponents, complementary W/L, home/away labels and mirrored point differential.
+- [ ] 1.3 Write temporary Parquet, validate before promotion, test repeat execution and log anomalies, neutral-site handling, home-win diagnostic and elapsed time.
+
+**Deliverables:** `data/seasons/2023-24.parquet`, `status.csv` and validation log.
+
+**Exit gate:** Pilot file passes validation; anomalous records and acquisition failures are understood.
+
+## Phase 2 — Historical data collection
+
+**Dependencies:** Phase 1.
+
+- [ ] 2.1 Collect completed seasons from 1986–87 through the latest complete season with jitter, bounded backoff and independent retries. Skip only verified completed files.
+- [ ] 2.2 Validate season-specific totals, accounting for expansion, lockouts and uneven pandemic schedules. Record expected and actual rows, checksum, retrieval time, status and errors.
+- [ ] 2.3 Inventory gaps; separate refreshable active-season snapshots from validated historical caches. Document exact dataset boundaries.
+
+**Deliverables:** Season Parquet files, `data/seasons/status.csv`, coverage report and README boundaries.
+
+**Exit gate:** At least 90% of targeted complete seasons valid, every evaluation season complete, and any training gaps explicitly handled.
+
+## Phase 3 — Database and feature engineering
+
+**Dependencies:** Phase 2.
+
+- [ ] 3.1 Implement DuckDB schema/build module for `games` and `team_game_stats`. Pair opponents by GAME_ID; retain stable TEAM_ID, season and nominal home/away plus neutral-site flags.
+- [ ] 3.2 Compute prior-only rolling points, differential and win rate at 3/5/10 games for both teams, plus four rest features.
+- [ ] 3.3 Require 10 prior games for each team, calculate histories before filtering, report coverage and exclude known neutral-site games from the primary evaluation. Resolve ambiguous same-day availability conservatively.
+- [ ] 3.4 Test first-game NULLs, independent manual samples, rolling counts, target-outcome mutation and future-truncation invariance. Verify key uniqueness, types and unexpected NULLs.
+
+**Deliverables:** `data/nba.duckdb`, `data/features.parquet`, SQL definitions and leakage-test evidence.
+
+**Exit gate:** All deterministic temporal-integrity tests pass; feature schema and coverage documented.
+
+## Phase 4 — Baselines and model development
+
+**Dependencies:** Phase 3.
+
+- [ ] 4.1 Reserve the latest 1–2 complete seasons as the locked test. Define at least three walk-forward development folds when coverage permits; implement constant home rate, always-home, constant mean/median margin and sequential Elo.
+- [ ] 4.2 Fit StandardScaler + LogisticRegression and StandardScaler + Ridge. Tune only within development; compare raw versus sigmoid-calibrated win probabilities using separate calibration periods.
+- [ ] 4.3 Compare full available history against 2012–13 onward on matched games. Record log loss, Brier, AUC, accuracy, MAE, RMSE and signed bias as applicable.
+- [ ] 4.4 Run a deliberately contaminated-window experiment on an isolated development artifact; confirm clean features remain unchanged. Freeze feature order, model choice, calibration and Elo policy before accessing final test.
+- [ ] 4.5 Save versioned frozen pipelines and run metadata including exact splits, settings, seed, dependencies, input hashes, Git commit and execution timestamp.
+
+**Deliverables:** Model artifacts, Elo policy, `metrics.json`, `run_metadata.json` and development report.
+
+**Exit gate:** Selection and evaluation rules recorded; frozen artifacts reproducible before final-test access.
+
+## Phase 5 — Locked historical backtest and verdict
+
+**Dependencies:** Phase 4.
+
+- [ ] 5.1 Score held-out seasons once using frozen pipelines. Update team histories and Elo state only from prior available results; never refit on test data.
+- [ ] 5.2 Compare on matched games; report metrics by season, calibration bins and counts, coverage, largest misses and paired time-block uncertainty where feasible.
+- [ ] 5.3 Write one-page proceed/revise/stop verdict covering source viability, temporal integrity, gains over trivial baselines and Elo, stability and forward-pilot justification.
+
+**Deliverables:** `data/predictions.parquet`, final metrics and verdict.
+
+**Exit gate:** Prediction schema and evaluation checks pass, no test-set tuning, and verdict recorded. Weak predictive signal is a valid outcome, not a reason to force progression.
+
+## Phase 6 — Live forward validation
+
+**Dependencies:** Phase 5 proceed decision.
+
+- [ ] 6.1 Refresh active-season logs and upcoming schedule; calculate the same features without targets using UTC cutoffs and available completed results. Record skipped games.
+- [ ] 6.2 Freeze model version and forecast policy. Preserve immutable forecast IDs, generation/cutoff timestamps and input hashes before tip-off. Retain superseded and canceled records; reconcile outcomes separately.
+- [ ] 6.3 Run a proposed pilot of at least four weeks **and** 100 eligible games, extending if needed. Score the predeclared forecast version separately from historical predictions.
+
+**Deliverables:** `data/schedule.parquet`, live forecast history, reconciled outcomes and pilot report.
+
+**Exit gate:** Repeatable pre-tip forecasts, no retrospective replacement, outcome reconciliation and reported coverage. This is an operational and preliminary signal check, not definitive statistical proof.
+
+## Phase 7 — Optional dashboard and deployment
+
+**Dependencies:** Phase 5 and stable prediction contract.
+
+- [ ] 7.1 Build read-only Streamlit UI with date/team/model filters, forecast vs actual, calibration and coverage. Clearly label historical and live records.
+- [ ] 7.2 Confirm data redistribution rights and hosting/access constraints. Verify with fewer than 10 intended users; use local/private serving if public hosting is unsuitable.
+
+**Deliverables:** Streamlit app and approved prediction Parquet export.
+
+**Exit gate:** Intended users can access the app; no database or inference path in serving; hosting cost verified.
+
+## Conditional production roadmap
+
+These are proposed production version targets, not released versions or committed dates. Proceed only with reliable data, valid temporal features, meaningful measured signal, successful live operation and acceptable rights.
+
+| Target | Scope |
+| --- | --- |
+| v0.1.0 | API client and snapshots |
+| v0.3.0 | Bulk collector, manifests and retry hardening |
+| v0.4.0 | DuckDB schema, loader and migrations |
+| v0.7.0 | Versioned feature engineering |
+| v0.8.0 | Model training and evaluation |
+| v0.9.0 | Prediction engine and monitoring |
+| v1.0.0 | Full platform, subject to approved requirements |
+
+After the 22-feature benchmark, evaluate feature families individually: Elo input, season-to-date differential, efficiency and strength of schedule first; then pace, home/away splits, rest and travel. Paid injury, availability and odds data require reliable historical snapshots and evidence of incremental value.
+
+Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. API reliability, cost, runtime, redistribution rights and predictive performance remain unverified.

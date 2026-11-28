@@ -1,0 +1,17 @@
+[project]
+name = "nba-forecasting"
+version = "0.0.1"
+description = "NBA forecasting and analytics research prototype"
+readme = "README.md"
+requires-python = ">=3.13.5,<3.14"
+dependencies = ["nba_api", "duckdb", "pandas", "pyarrow", "scikit-learn", "joblib"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
