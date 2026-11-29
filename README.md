@@ -2,84 +2,106 @@
 
 A research-first NBA forecasting and analytics prototype featuring temporal feature engineering, probabilistic modeling, reproducible backtesting, and live game predictions.
 
-## Current status: Phase 0 — project foundation
+## Current status
 
-The architecture is a local Python pipeline: NBA game logs → season Parquet → DuckDB features → scikit-learn models → prediction Parquet → optional read-only Streamlit dashboard. No production services, API credentials, paid data, or GPU are required for Phase 0.
+**Current milestone:** Phase 3 — Database and Feature Engineering (in progress). **Target release:** `v0.4.0`; retain the Phase 2 package version `0.3.0` until Phase 3 acceptance.
 
-## Project documentation
+Phases 0–2 are complete as reported by the project maintainer. Phase 2 validated 40 completed NBA regular seasons (1986–87 through 2025–26), 92,576 team-game records and 46,288 games, with all 81 tests passing. Phase 3 adds 21 tests and an offline database/feature build; local acceptance is pending. Predictive models, backtesting, live forecasts and serving are planned, not yet implemented.
+
+## Documentation
 
 - [CHANGELOG.md](CHANGELOG.md) — implemented changes and release history.
-- [ROADMAP.md](ROADMAP.md) — phase tasks, dependencies and acceptance gates.
-- [ARCHITECTURE.md](ARCHITECTURE.md) — system design and artifact contracts.
-- [Phase 0 acceptance record](docs/phase-0.md) — local verification status.
+- [ROADMAP.md](ROADMAP.md) — implementation phases and acceptance gates.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — design and artifact contracts.
+- [Phase 0](docs/phase-0.md) — foundation.
+- [Phase 1](docs/phase-1.md) — pilot acquisition.
+- [Phase 2](docs/phase-2.md) — historical acquisition.
+- [Phase 2A](docs/phase-2-remediation.md) — historical source exceptions.
+- [Phase 3](docs/phase-3.md) — feature build and acceptance record.
 
 ## Setup (Windows PowerShell)
 
-Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) first. Open a terminal at the repository root. The proposed Python pin is 3.13.5; uv can install it if needed.
+Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). Open a terminal at the repository root.
 
 ```powershell
 uv python install 3.13.5
-uv lock
 uv sync --locked
-uv run --locked python --version
-uv run --locked pytest -q
+uv run --locked pytest -v
+$env:PYTHONPATH = "$PWD\src"
 ```
 
-The same uv commands work on macOS/Linux. `uv lock` is required on the first setup because the delivered scaffold does not yet have a resolved lock. Commit `uv.lock` once generated and tested; later checkouts should run `uv sync --locked` (not regenerate the lock). If dependencies cannot resolve, record the error and update the Python pin or dependency specification deliberately before retrying.
+The expected Phase 3 test count is 102; require all to pass without skips. Keep `uv.lock` tracked; do not regenerate or upgrade dependencies for a routine checkout. On macOS/Linux use `export PYTHONPATH="$PWD/src"` instead of the PowerShell assignment. No new dependencies are required for Phase 3.
 
-## Phase 1 — pilot acquisition
+## Usage
 
-See [Phase 1 acceptance record](docs/phase-1.md) for the run procedure, validation contract and evidence. From the repository root on Windows:
+### Pilot acquisition (Phase 1)
 
 ```powershell
-uv sync --locked
-uv run --locked pytest -q
-$env:PYTHONPATH = "$PWD\src"
 uv run --locked python -m nba_forecasting.acquire
 ```
 
-Repeat the acquisition command to verify the cache without a new request. Use `--force` only for a deliberate refresh. Generated data and status reports remain local.
+The default pilot is 2023–24. Repeat to validate the cache; use `--force` only for a deliberate refresh. The verified pilot contained 2,460 records, 1,230 games and 30 teams.
+
+### Historical acquisition (Phase 2)
+
+```powershell
+uv run --locked python -m nba_forecasting.bulk_acquire
+uv run --locked python -m nba_forecasting.bulk_acquire --report-only
+```
+
+The default range is 1986–87 to 2025–26. Use `--start` and `--end` for a subset. The report-only command does not make API requests; rerun it for the full range after any subset collection. Valid caches are reused. Use `--repair-invalid` only after investigating an invalid cache. The canceled 2012–13 game placeholder is excluded; ten reviewed recent neutral-site games with ambiguous roles are preserved. The active season is deferred to Phase 6.
+
+### Build historical features (Phase 3)
+
+With all 40 seasons present and verified:
+
+```powershell
+uv run --locked python -m nba_forecasting.build_features
+uv run --locked python -m nba_forecasting.build_features --verify-only
+```
+
+The build is offline. It verifies historical completeness and provenance, creates normalized DuckDB tables, calculates 22 ordered pregame predictors, independently audits all team histories, and verifies the exported Parquet. It requires ten prior games for each participating team within the same season. Known neutral-site games remain in team histories but are excluded as prediction targets. The full neutral-site inventory is incomplete.
+
+If an optional diagnostic is unresolved, inspect the evidence before using `--review-note "specific rationale"`; this does not override structural checks. See [Phase 3](docs/phase-3.md) for details. Do not run acquisition, other builders or readers concurrently with publication.
 
 ## Repository layout
 
 ```text
-CHANGELOG.md                   # implemented changes and release history
-ROADMAP.md                     # implementation phases and gates
-ARCHITECTURE.md                # system design and data contracts
-config/project.toml            # project settings and artifact paths
-src/nba_forecasting/config.py      # configuration and artifact paths
-src/nba_forecasting/run_metadata.py # run identification
-tests/fixtures/team_games.csv   # synthetic, two-game fixture
-tests/test_config.py             # configuration and artifact paths
-tests/test_run_metadata.py      # run IDs
-tests/test_smoke.py             # required imports and Parquet/DuckDB round trip
-data/seasons/                  # raw season files (ignored)
-artifacts/                     # fitted models and run metadata (ignored)
-docs/phase-0.md                # acceptance record
-pyproject.toml                 # dependency specification
-.python-version                # Python pin
-uv.lock                       # generated locally, commit after testing
+README.md / CHANGELOG.md / ROADMAP.md / ARCHITECTURE.md
+pyproject.toml / uv.lock / .python-version / .gitignore
+config/project.toml
+src/nba_forecasting/
+    config.py
+    run_metadata.py
+    acquire.py
+    game_log_validation.py
+    season_rules.py
+    bulk_acquire.py
+    feature_engineering.py
+    build_features.py
+tests/                         # synthetic fixtures and automated tests
+docs/                          # phase acceptance records
+data/seasons/                  # ignored season data and reports
+data/nba.duckdb                # ignored analytical database
+data/features.parquet          # ignored eligible feature export
+data/features.manifest.json    # ignored output integrity manifest
+artifacts/feature_builds/      # ignored run metadata
 ```
 
-## Commands and future stage contracts
+## Pipeline contracts
 
-The Phase 0 test suite and Phase 1 acquisition CLI are implemented. Later commands in the table are planned. Run from repository root; source imports for tests are configured in pyproject.toml. Future CLI entry points may be registered when implemented.
+| Phase | Module | Artifact |
+| --- | --- | --- |
+| 1 | `nba_forecasting.acquire` | Season Parquet, validation JSON, status CSV |
+| 2 | `nba_forecasting.bulk_acquire` | Verified historical season inventory, coverage JSON |
+| 3 | `nba_forecasting.build_features` | DuckDB, feature Parquet, manifest and build metadata |
+| 4 (planned) | `nba_forecasting.train` | Models, development metrics, frozen run metadata |
+| 5 (planned) | `nba_forecasting.predict` | Predictions and research verdict |
+| 6 (planned) | `nba_forecasting.forecast` | Schedule and immutable pre-tip forecasts |
+| 7 (optional, planned) | `nba_forecasting.serve` | Read-only dashboard |
 
-| Phase | Proposed module | Output |
-|---|---|---|
-| 1 (pilot implemented; bulk in Phase 2) | `nba_forecasting.acquire` | `data/seasons/{season}.parquet`, status.csv |
-| 3 | `nba_forecasting.build` | `data/nba.duckdb`, `data/features.parquet` |
-| 4 | `nba_forecasting.train` | `artifacts/` models, metrics, run metadata |
-| 5 | `nba_forecasting.predict` | `data/predictions.parquet`, verdict |
-| 6 | `nba_forecasting.forecast` | schedule and immutable pre-tip forecasts |
-| 7 | `nba_forecasting.serve` | optional read-only dashboard |
+Use DuckDB read-only for inspection. Verify the feature manifest before downstream consumption. The 22 predictors are explicitly ordered in build metadata; `home_win`, `mov`, IDs and eligibility metadata are not predictors. Do not commit generated data, models or reports. Redistribution rights have not been established.
 
-`nba_forecasting.config` loads configuration and resolves paths relative to the checkout. `nba_forecasting.run_metadata` generates run IDs (UTC timestamp plus a random suffix). Modules are named by responsibility, not implementation phase. Future run artifacts should record the run ID, input hashes, package versions, and Git commit. Never commit generated data or model files by default. No real NBA data is included; verify redistribution rights before publishing any dataset.
+## Phase 3 acceptance
 
-## Phase 0 gate
-
-From a clean checkout with the committed lock, `uv sync --locked` and `uv run --locked pytest -q` must succeed. The smoke suite imports all dependencies and round-trips a synthetic fixture through Parquet and an on-disk DuckDB in a temporary directory; it checks record counts, key types, and values. Record the outcome in `docs/phase-0.md`. Do not start acquisition until this gate is verified.
-
-## Phase 2 — historical data collection
-
-See [Phase 2 acceptance record](docs/phase-2.md) for commands, validation rules, and verification. The default bulk command targets completed seasons 1986–87 through 2025–26. Run `uv run --locked python -m nba_forecasting.bulk_acquire` after setting `PYTHONPATH` as above. Use `--report-only` to inspect the cache without API traffic. Keep all generated datasets and reports local. Historical collection is not verified until the full-range coverage gate passes.
+Record local test results, normalized counts, eligible/excluded counts, diagnostic review, independent audit, artifact hashes, storage and runtime in [docs/phase-3.md](docs/phase-3.md). Require all 102 tests, 40 verified source seasons, 46,288 normalized games and 92,576 audited team histories. Update release version and changelog only after verification, then merge, verify `main`, and tag. No model accuracy claims are made at this stage.

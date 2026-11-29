@@ -1,6 +1,6 @@
 # Architecture
 
-**Design:** (November 2026) · **Implementation status:** Phase 0 scaffold only.
+**Design:** Revision 3 (November 2026) · **Implementation status:** Phases 0–2 complete; Phase 3 implemented, local acceptance pending.
 
 The NBA Forecasting project is a single-machine, file-mediated research prototype. Its purpose is to determine whether free NBA game data and simple statistical models justify investment in a production forecasting platform. For implementation order and gates, see [ROADMAP.md](ROADMAP.md).
 
@@ -32,7 +32,7 @@ flowchart TD
     K --> L["5. Serve · optional Streamlit"]
 ```
 
-The live branch is planned for Phase 6. The diagram represents the target prototype, not implemented modules.
+Acquisition is verified through Phase 2. The historical build is implemented in Phase 3, pending local acceptance; training, prediction, live and serving stages remain planned.
 
 | Stage | Responsibility | Write boundary |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ The live branch is planned for Phase 6. The diagram represents the target protot
 
 ## 3. Technology and repository layout
 
-Python 3.13.5 and uv are the initial environment choices; the lock file is pending local resolution. nba_api supplies team logs; DuckDB handles analytical SQL; Pandas and PyArrow support tabular/Parquet operations; scikit-learn and joblib support model fitting/persistence; pytest verifies behavior. Streamlit is deferred until the optional serving phase.
+Python 3.13.5 and uv are the initial environment choices; the dependency lock is maintained in Git. nba_api supplies team logs; DuckDB handles analytical SQL; Pandas and PyArrow support tabular/Parquet operations; scikit-learn and joblib support model fitting/persistence; pytest verifies behavior. Streamlit is deferred until the optional serving phase.
 
 ```text
 nba-forecasting/
@@ -56,23 +56,31 @@ nba-forecasting/
 ├── .python-version
 ├── .gitignore
 ├── config/project.toml
-├── docs/phase-0.md
+├── uv.lock
+├── docs/                         # phase acceptance records
 ├── src/nba_forecasting/
 │   ├── __init__.py
 │   ├── config.py
-│   └── run_metadata.py
+│   ├── run_metadata.py
+│   ├── acquire.py
+│   ├── game_log_validation.py
+│   ├── season_rules.py
+│   ├── bulk_acquire.py
+│   ├── feature_engineering.py
+│   └── build_features.py
 ├── tests/
 │   ├── fixtures/team_games.csv
 │   ├── test_config.py
 │   ├── test_run_metadata.py
-│   └── test_smoke.py
+│   ├── test_smoke.py
+│   └── ...                       # acquisition and feature tests
 ├── data/seasons/
 └── artifacts/
 ```
 
 The Phase 0 source modules separate configuration and path resolution (`config.py`) from run identity and future reproducibility metadata (`run_metadata.py`). Tests mirror these responsibilities. Name modules by responsibility rather than phase; introduce additional packages only as needed.
 
-Future modules (`acquire`, `build`, `train`, `predict`, `forecast`, `serve`) will be introduced in their corresponding phases. The initial project version is `0.0.1` (unreleased). Generated data/model files are excluded from Git by default; commit `uv.lock` after validation.
+Future modules (`train`, `predict`, `forecast`, `serve`) will be introduced in their corresponding phases. Phase 3 targets package version `0.4.0`; feature contract version remains `1`. Generated data/model files are excluded from Git by default; maintain the committed `uv.lock`.
 
 ## 4. Data contracts
 
@@ -80,8 +88,12 @@ Future modules (`acquire`, `build`, `train`, `predict`, `forecast`, `serve`) wil
 | --- | --- |
 | `data/seasons/{season}.parquet` | One team-game row per `(GAME_ID, TEAM_ID)`; IDs strings, GAME_DATE date, MATCHUP intact. Validated completed seasons immutable; active season refreshable. |
 | `data/seasons/status.csv` | Season, status, actual/expected row counts, retrieval timestamp, checksum, error. |
+| `data/seasons/{season}.validation.json` | Source diagnostics, checksum, retrieval provenance, reviewed exceptions and neutral-site IDs. |
+| `data/seasons/coverage.json` | Verified historical inventory, gaps, schema diagnostics and acquisition gate. |
 | `data/nba.duckdb` | Normalized `games` (one row per GAME_ID) and `team_game_stats` (one per game/team); build-owned. |
 | `data/features.parquet` | One historical game per row, IDs/season/teams, 22 features, `home_win`, `mov`, eligibility and neutral-site flags, historical cutoff. Export eligible observations for training and report skipped coverage. |
+| `data/features.manifest.json` | Latest run ID and hashes binding database, feature export and archived metadata. |
+| `artifacts/feature_builds/<run_id>.json` | Run-specific source hashes, feature order, schema, configuration, code/dependency provenance, diagnostics, metrics and output hashes. |
 | `data/schedule.parquet` | Upcoming game ID, home/away IDs, scheduled tip-off UTC, status and retrieval time UTC. |
 | `artifacts/` | Frozen classifier/regressor, Elo policy/state, metrics.json, run_metadata.json and feature order/version. |
 | `data/predictions.parquet` | Historical/live forecast ID, game ID, date, teams, cutoff and generation timestamps, win probability, predicted margin, model/run version, forecast type and nullable actuals. |
@@ -90,15 +102,13 @@ Field lists describe logical contracts; exact physical column names and schema t
 
 ## 5. Acquisition and normalization
 
-Start with 2023–24 regular-season team-mode LeagueGameLog; validate 2,460 team-game rows and 1,230 games. Require unique keys, two distinct teams, one nominal home/away row, complementary results and mirrored point differentials. Treat home win rate as a diagnostic, not a fixed acceptance threshold.
+Start with 2023–24 regular-season team-mode LeagueGameLog; validate 2,460 team-game rows and 1,230 games. Require unique keys, two distinct teams, one nominal home/away row except explicitly reviewed neutral-site pairs, complementary results and mirrored point differentials. Treat home win rate as a diagnostic, not a fixed acceptance threshold.
 
-Target completed seasons from 1986–87 onward. Use conservative pacing (initially one second, jitter 0.8–1.5 seconds for bulk), bounded exponential backoff, independent retries and temporary writes promoted only after validation. Validate season-specific totals, not a universal 82-game formula. Only skip verified completed files; maintain separate refreshable active-season snapshots. Document data gaps, anomalies, source coverage and retrieval provenance.
+The completed historical range is 1986–87 through 2025–26. Phase 2 validated all 40 seasons (92,576 rows, 46,288 games). Use conservative pacing (initially one second, jitter 0.8–1.5 seconds for bulk), bounded exponential backoff, independent retries and temporary writes promoted only after validation. Validate season-specific totals, not a universal 82-game formula. Only skip verified completed files; maintain separate refreshable active-season snapshots. Document data gaps, anomalies, source coverage and retrieval provenance.
+
+The 2012–13 canceled Boston–Indiana placeholder is excluded only after verifying the exact two source records. Ten verified double-away neutral games in 2024–25 and 2025–26 are preserved without manufacturing a home role. The broad 50–70% nominal home-win diagnostic is a heuristic, not an acceptance threshold.
 
 Pair opposing records by GAME_ID, not TEAM_ID. Use stable TEAM_ID for histories and MATCHUP for nominal home/away. Track known neutral sites; exclude those games from primary evaluation while retaining their completed results in team histories. Report them separately.
-
-### Phase 1 implementation boundary
-
-`acquire.py` owns the single-season CLI, NBA request, cache, Parquet publication and attempt log. `game_log_validation.py` validates the 2023–24 raw data contract. The pilot uses one request with nba_api's maintained headers, at least one-second pacing and a 60-second timeout; bounded automatic retry and general season support are deferred to Phase 2. Existing cache files are validated before reuse; explicit refresh failures preserve the previous file. A per-attempt `status.csv` records checksum, timestamps and errors; `2023-24.validation.json` records the latest detailed validation including known neutral-site IDs. Actual source reliability remains to be verified. See [Phase 1 acceptance record](docs/phase-1.md).
 
 ## 6. Feature engineering and temporal integrity
 
@@ -123,9 +133,36 @@ AVG(points) OVER (
 )
 ```
 
-Calculate windows and rest before filtering. Require ten prior completed games for both teams; exclude early-season games from the benchmark and report coverage. Date-only historical data must conservatively exclude ambiguous same-day results; game ID is a deterministic ordering key, not proof of result availability. For live forecasts, enforce availability at the recorded UTC cutoff. Never use target outcome, current-game box scores or post-cutoff information as predictors. Historical labels are `home_win` and `mov` (home points minus away points).
+Calculate windows and rest before filtering. Require ten prior completed games for both teams; exclude early-season games from the benchmark and report coverage. Date-only historical data requires rejection of ambiguous same-day team games; game ID is a deterministic ordering key, not proof of result availability. For live forecasts, enforce availability at the recorded UTC cutoff. Never use target outcome, current-game box scores or post-cutoff information as predictors. Historical labels are `home_win` and `mov` (home points minus away points).
 
-Required deterministic tests: first-game rolling NULLs before filtering; independent manual checks of at least five sampled games including season boundaries and rest; rolling counts no greater than N; target-outcome mutation leaves target features unchanged; future truncation leaves earlier features identical. Check key uniqueness, types and unexpected NULLs. Test deliberately contaminated windows only in a separate development artifact, never in the final test or clean production dataset.
+Required deterministic tests: first-game rolling NULLs before filtering; independent Python audit of every team history including season boundaries and rest; rolling counts no greater than N; target-outcome mutation leaves target features unchanged; future truncation leaves earlier features identical. Check key uniqueness, types and unexpected NULLs. Test deliberately contaminated windows only in a separate development artifact, never in the final test or clean production dataset.
+
+### Phase 3 physical implementation
+
+Phase 3 uses a build-owned DuckDB database with `source_team_games`,
+`source_seasons`, `known_neutral_games`, `games`, `team_game_stats`, and
+`build_identity` tables. Views `team_history_features`, `game_features_all`
+and `features` expose audited temporal team histories, all game eligibility
+reasons, and the eligible export respectively. The input gate requires the
+complete 40-season historical range and revalidates source hashes and
+provenance offline. Known neutral games remain in team history; ambiguous
+nominal home/away designations stay NULL. Filter these targets only after
+rolling/rest features are computed. The venue inventory is explicitly
+incomplete; audit additional sites before locked primary evaluation.
+
+Feature contract v1 uses the 22 names/order stored in the run metadata;
+`home_win` and `mov` are labels, not inputs. Exclusive calendar-date cutoffs
+are used for historical games. Reject same-day team ambiguity. Require ten
+prior games in each team-season and cap rest intervals at seven calendar
+days. Independently audit every team history in Python. Verify schema and
+exact Parquet contents after export. The stable DB/Parquet are build-owned;
+`data/features.manifest.json` binds their hashes to archived run metadata.
+Publication is staged with the manifest committed last, not a multi-file
+atomic transaction; readers must verify the manifest before consuming files.
+Use read-only DB connections. See [Phase 3](docs/phase-3.md) for the physical
+contract, verification, and operational limitations.
+
+The exact feature order is home then away; within each side, points average, margin average and win rate for each window (3, 5, 10), followed by rest days and back-to-back. The cutoff is `feature_cutoff_date`. The build audits shooting-percentage nulls against zero attempts and records any justified optional diagnostic review. The historical build never calls the NBA API.
 
 ## 7. Modeling and evaluation
 
@@ -146,14 +183,10 @@ The optional Streamlit dashboard reads only approved prediction Parquet. Provide
 
 ## 9. Reproducibility and operational constraints
 
-Record `run_id`, model/schema/feature versions, exact season splits, input and feature hashes, raw snapshot IDs, parameters, feature order, seed, dependency versions, Git commit and UTC execution time in `run_metadata.json`. Preserve run-specific artifacts; a stable latest export is a convenience only. Never load untrusted joblib files. Document stage commands as implemented and keep the acceptance record current.
+Record `run_id`, model/schema/feature versions, exact season splits, input and feature hashes, raw snapshot IDs, parameters, feature order, seed, dependency versions, Git commit and UTC execution time in `run_metadata.json`. Preserve run-specific metadata. Phase 3 retains stable latest DB/Parquet bytes, not all historic builds; archive exact input and feature bytes separately for frozen modeling runs. Never load untrusted joblib files. Document stage commands as implemented and keep the acceptance record current.
 
-Prototype targets: laptop CPU, no GPU, less than 1 GB core storage, $0 training and optional free hosting for fewer than 10 users. API availability, legal redistribution, runtime, hosting cost and predictive performance have not been verified. Defer managed databases, microservices, orchestration, model registries, CI/CD, play-by-play, tracking and paid data until the prototype justifies them. See the [roadmap](ROADMAP.md) for conditional production versions and candidate feature families.
+Prototype targets: laptop CPU, no GPU, less than 1 GB core storage, $0 training and optional free hosting for fewer than 10 users. Historical API viability was demonstrated for the 40-season cache. Phase 3 build runtime/storage, ongoing API availability, legal redistribution, hosting cost and predictive performance remain to be verified. Defer managed databases, microservices, orchestration, model registries, CI/CD, play-by-play, tracking and paid data until the prototype justifies them. See the [roadmap](ROADMAP.md) for conditional production versions and candidate feature families.
 
 ## 10. Documentation maintenance
 
 Update this file when a design decision or interface contract changes; update ROADMAP.md when phase scope/status or gates change; update CHANGELOG.md for implemented changes. Keep README.md focused on setup and usage. Record measured evidence in phase acceptance records rather than representing plans as completed work.
-
-## Phase 2 acquisition extension
-
-`season_rules.py` defines independent completed-season expectations; `game_log_validation.py` validates each season; `acquire.py` generalizes acquisition, caching and atomic Parquet publication; `bulk_acquire.py` handles retries, sequential collection and coverage. Existing Phase 1 CSV history and Parquet contracts are preserved. The full-range `data/seasons/coverage.json` lists independently validated files, hashes, gaps, column/type drift, diagnostics and the numeric gate. Phase 3 must consume the verified inventory only. Active-season files are out of scope and must be separated from completed history. The known neutral-site inventory is incomplete; see [Phase 2](docs/phase-2.md).

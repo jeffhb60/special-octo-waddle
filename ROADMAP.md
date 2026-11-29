@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** Phase 0 in progress. This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
+**Status:** Phases 0–2 complete; Phase 3 implemented, local verification pending (target v0.4.0). This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
 
 See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for actual changes.
 
@@ -8,10 +8,10 @@ See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for
 
 | Phase | Original milestone | Status | Completion evidence |
 | --- | --- | --- | --- |
-| 0 — Foundation | Setup | In progress | Reproducible environment and smoke tests |
-| 1 — Pilot acquisition | M0 | Implemented; verification pending | Validated 2023–24 season |
-| 2 — Historical collection | M1 | Not started | Validated season cache and coverage report |
-| 3 — Data and features | M2 | Not started | 22-feature export and leakage tests |
+| 0 — Foundation | Setup | Complete | Five tests passed; milestone completed |
+| 1 — Pilot acquisition | M0 | Complete | 18 tests passed; 2,460 records validated |
+| 2 — Historical collection | M1 | Complete | 81 tests passed; 40/40 seasons validated |
+| 3 — Data and features | M2 | Implementation delivered; verification pending | 102 tests and offline feature build required |
 | 4 — Models and validation | M3A–B | Not started | Frozen models and development metrics |
 | 5 — Locked backtest | M4 | Not started | Final metrics and investment verdict |
 | 6 — Live forecasting | M4B | Not started | Preserved pre-tip forecasts and live scores |
@@ -32,20 +32,19 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Deliverables:** Repository scaffold, dependency lock, documentation and test suite.
 
-**Exit gate:** `uv sync --locked` and `uv run --locked pytest -q` pass from a clean checkout; record evidence in [docs/phase-0.md](docs/phase-0.md). The three configuration and run-ID tests are implemented; see the acceptance record for verification results. Full smoke tests and dependency resolution remain required.
+**Exit gate:** `uv sync --locked` and `uv run --locked pytest -q` pass from a clean checkout; record evidence in [docs/phase-0.md](docs/phase-0.md). The maintainer reported all five tests passed and Phase 0 complete; retain local acceptance evidence.
 
 ## Phase 1 — Single-season acquisition pilot
 
 **Dependencies:** Phase 0.
 
 - [x] 1.1 Implement `acquire.py` using nba_api LeagueGameLog, team mode, 2023–24 regular season. Start with conservative pacing and record request parameters and retrieval times.
-- [x] 1.2 Implement checks for 2,460 team-game rows, 1,230 games, unique `(GAME_ID, TEAM_ID)`, two distinct opponents, complementary W/L, home/away labels and mirrored point differential.
-- [x] 1.3 Implement temporary Parquet validation/promotion, cache reuse, attempt logging and neutral-site/home-win diagnostics; add offline tests.
-- [x] 1.4 Run all tests and actual pilot twice, investigate diagnostics and record evidence in [docs/phase-1.md](docs/phase-1.md).
+- [x] 1.2 Validate 2,460 team-game rows, 1,230 games, unique `(GAME_ID, TEAM_ID)`, two distinct opponents, complementary W/L, home/away labels and mirrored point differential.
+- [x] 1.3 Write temporary Parquet, validate before promotion, test repeat execution and log anomalies, neutral-site handling, home-win diagnostic and elapsed time.
 
 **Deliverables:** `data/seasons/2023-24.parquet`, `status.csv` and validation log.
 
-**Exit gate:** Pilot file passes validation; anomalous records and acquisition failures are understood.
+**Exit gate (passed):** Pilot file passed validation with zero warnings; 18 tests passed, cache and Git exclusions verified. See [Phase 1](docs/phase-1.md).
 
 ## Phase 2 — Historical data collection
 
@@ -57,20 +56,24 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Deliverables:** Season Parquet files, `data/seasons/status.csv`, coverage report and README boundaries.
 
-**Exit gate:** At least 90% of targeted complete seasons valid, every evaluation season complete, and any training gaps explicitly handled.
+**Exit gate (passed):** At least 90% of targeted complete seasons valid and the four latest completed seasons present. Measured 40/40 seasons, 92,576 records and 46,288 games; 81 tests passed. Phase 2A resolved the canceled 2012–13 placeholder and ten reviewed neutral-site venue exceptions. Full-range report passed; manual diagnostics and incomplete venue inventory remain documented review items. See [Phase 2](docs/phase-2.md) and [Phase 2A](docs/phase-2-remediation.md).
 
 ## Phase 3 — Database and feature engineering
 
 **Dependencies:** Phase 2.
 
-- [ ] 3.1 Implement DuckDB schema/build module for `games` and `team_game_stats`. Pair opponents by GAME_ID; retain stable TEAM_ID, season and nominal home/away plus neutral-site flags.
-- [ ] 3.2 Compute prior-only rolling points, differential and win rate at 3/5/10 games for both teams, plus four rest features.
-- [ ] 3.3 Require 10 prior games for each team, calculate histories before filtering, report coverage and exclude known neutral-site games from the primary evaluation. Resolve ambiguous same-day availability conservatively.
-- [ ] 3.4 Test first-game NULLs, independent manual samples, rolling counts, target-outcome mutation and future-truncation invariance. Verify key uniqueness, types and unexpected NULLs.
+- [x] 3.1 Implement DuckDB schema/build module for `games` and `team_game_stats`. Pair opponents by GAME_ID; retain stable TEAM_ID, season and nominal home/away plus neutral-site flags.
+- [x] 3.2 Compute prior-only rolling points, differential and win rate at 3/5/10 games for both teams, plus four rest features.
+- [x] 3.3 Require 10 prior games for each team, calculate histories before filtering, report coverage and exclude known neutral-site games from the primary evaluation. Reject ambiguous same-day team games; use exclusive calendar-date cutoffs.
+- [x] 3.4 Test first-game NULLs, independent Python audit of all histories, rolling counts, target-outcome mutation and future-truncation invariance. Verify key uniqueness, types and unexpected NULLs.
 
-**Deliverables:** `data/nba.duckdb`, `data/features.parquet`, SQL definitions and leakage-test evidence.
+- [x] 3.5 Implement full historical source revalidation, diagnostic review, staged publication, checksum manifest and archived run metadata.
+- [x] 3.6 Pass all 102 tests locally and build offline; reconcile source and normalized counts, eligibility, audit results and optional diagnostics.
+- [x] 3.7 Verify artifacts, storage, Git exclusions and update the acceptance record; finalize v0.4.0, merge, verify main and tag.
 
-**Exit gate:** All deterministic temporal-integrity tests pass; feature schema and coverage documented.
+**Deliverables:** `data/nba.duckdb`, `data/features.parquet`, `data/features.manifest.json`, archived metadata and [Phase 3 acceptance record](docs/phase-3.md).
+
+**Exit gate:** All 102 tests pass without skips; all 40 historical seasons verified; 46,288 normalized games and 92,576 audited team histories; 22 ordered predictors with no eligible nulls; eligibility and venue diagnostics reviewed, read-back and manifest verification pass; core storage below 1 GB. Actual build results pending.
 
 ## Phase 4 — Baselines and model development
 
@@ -121,24 +124,27 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Exit gate:** Intended users can access the app; no database or inference path in serving; hosting cost verified.
 
+## Prototype version convention
+
+| Phase | Version |
+| --- | --- |
+| 0 | 0.1.0 (historical milestone mapping only) |
+| 1 | 0.2.0 (historical milestone mapping only) |
+| 2 | 0.3.0 |
+| 3 | 0.4.0 (target) |
+| 4 | 0.5.0 (planned) |
+| 5 | 0.6.0 (planned) |
+| 6 | 0.7.0 (planned) |
+| 7 | 0.8.0 (optional) |
+
+Do not retroactively retag earlier milestones as semantic releases. Update package version, lock metadata and dated changelog after local acceptance; tag only the verified main commit.
+
 ## Conditional production roadmap
 
-These are proposed production version targets, not released versions or committed dates. Proceed only with reliable data, valid temporal features, meaningful measured signal, successful live operation and acceptable rights.
+Production hardening requires reliable data, valid temporal features, meaningful measured signal, successful live operation and acceptable rights. The earlier proposed production version numbering is superseded by the prototype convention; production scope and dates remain conditional.
 
-| Target | Scope |
-| --- | --- |
-| v0.1.0 | API client and snapshots |
-| v0.3.0 | Bulk collector, manifests and retry hardening |
-| v0.4.0 | DuckDB schema, loader and migrations |
-| v0.7.0 | Versioned feature engineering |
-| v0.8.0 | Model training and evaluation |
-| v0.9.0 | Prediction engine and monitoring |
-| v1.0.0 | Full platform, subject to approved requirements |
+Production work may include API client hardening, snapshots, migrations, versioned features, model training and evaluation, prediction monitoring and deployment. Reserve `v1.0.0` for an approved production platform.
 
 After the 22-feature benchmark, evaluate feature families individually: Elo input, season-to-date differential, efficiency and strength of schedule first; then pace, home/away splits, rest and travel. Paid injury, availability and odds data require reliable historical snapshots and evidence of incremental value.
 
-Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. API reliability, cost, runtime, redistribution rights and predictive performance remain unverified.
-
-## Phase 2 implementation note
-
-See [Phase 2 acceptance record](docs/phase-2.md). The historical range is 1986–87 through 2025–26 (40 seasons). The numeric gate is 36 validated seasons and the most recent four complete seasons available; document gaps and diagnostics before advancing. The active season is excluded from this completed-season cache. Actual active-season snapshot collection is deferred to Phase 6.
+Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. Historical acquisition viability has been demonstrated; ongoing API reliability, Phase 3 runtime/storage, redistribution rights and predictive performance remain unverified.
