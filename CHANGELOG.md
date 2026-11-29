@@ -1,52 +1,120 @@
 # Changelog
 
-All notable changes to this project will be documented
-in this file.
+Notable changes to this project are documented here. This file follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure and uses [Semantic Versioning](https://semver.org/) for releases.
 
-The format is based on Keep a Changelog, and this
-project adheres to Semantic Versioning.
-
-## [0.3.0] - 11/28/2026
+## [0.4.0] - 2026-11-28
 
 ### Added
-- Historical season validation rules.
-- Resumable bulk acquisition.
-- Exponential backoff and retry policies.
-- Historical coverage reporting.
-- 31 additional automated tests.
+
+- DuckDB analytical database construction pipeline. 
+- Normalized game and team-game relations. 
+- Historical source records and season provenance tables. 
+- Known neutral-site game inventory. 
+- Versioned feature engineering contract containing 22 predictive features. 
+- Rolling scoring, point differential, and win-rate features over 3, 5, and 10 games. 
+- Rest interval and back-to-back scheduling features. 
+- Early-season feature eligibility requirements. 
+- Independent Python verification of SQL-generated historical features. 
+- Machine-learning-ready Parquet feature export. 
+- SHA-256 artifact verification and build manifests. 
+- Run-specific reproducibility and data lineage metadata. 
+- 21 additional automated tests.
 
 ### Changed
-- Generalized season acquisition.
-- Extended game-log validation.
-- Strengthened cache integrity verification.
 
-## [0.2.0] - 11/27/2026
+- Extended the historical acquisition architecture into a unified analytical pipeline. 
+- Required complete historical coverage for feature construction. 
+- Preserved neutral-site games in historical team-performance calculations while excluding known neutral-site prediction targets. 
+- Implemented exclusive historical date cutoffs to prevent temporal data leakage. 
+- Introduced explicit feature ordering and supervised learning target separation.
+
+### Limitations
+
+- Historical neutral-site inventory remains incomplete. 
+- Nominal home-team designation does not guarantee actual home-court advantage. 
+- Historical data redistribution permissions remain unverified. 
+- Predictive model performance has not yet been evaluated.
+
+### Verification
+
+- All 102 automated tests passed. 
+- Successfully processed all 40 historical seasons. 
+- Normalized 46,288 completed NBA games. 
+- Independently audited all 92,576 team-game histories. 
+- Generated 40,135 eligible machine learning observations. 
+- Excluded 6,051 early-season warmup games. 
+- Excluded 102 known neutral-site prediction targets. 
+- Preserved 10 games with ambiguous home/away designations. 
+- Verified that all 292 missing shooting percentages correspond to zero attempted shots. 
+- Completed the database and feature build in 6.149 seconds. 
+- Generated an 8,138,752-byte DuckDB database. 
+- Generated a 923,891-byte feature Parquet dataset. 
+- Required no additional dependencies or paid infrastructure.
+
+## [0.3.0] — Phase 2 historical acquisition
+
+Verification date: 2026-11-28. Confirm the actual semantic tag/release date against the repository before finalizing this heading.
 
 ### Added
-- NBA Stats API integration.
-- Single-season acquisition pipeline.
-- Team-game validation.
-- Parquet storage and read-back verification.
-- Acquisition caching.
-- SHA-256 integrity verification.
-- Neutral-site game identification.
-- 13 additional automated tests.
 
-### Verified
-- All 18 automated tests passed.
-- Successfully acquired 2,460 team-game records.
-- Zero validation warnings.
-- Cached execution verified.
+- Historical acquisition for 40 completed regular seasons from 1986–87 through 2025–26.
+- Season-specific expectations for expansion, shortened seasons, canceled games and pandemic schedules.
+- Sequential resumable bulk collection, bounded retries, exponential backoff and coverage reporting.
+- Cache provenance, SHA-256 verification and historical source-exception audit metadata.
+- 63 additional automated tests, including Phase 2A regression tests.
 
-## [0.1.0] - 11/27/2026
+### Changed
+
+- Generalized acquisition and game-log validation while preserving the pilot command and status CSV format.
+- Improved required-field errors and broadened historical home-win-rate diagnostics.
+- Preserved neutral-site games for team history and separated their target eligibility.
+
+### Fixed
+
+- Excluded exactly two source placeholders for the canceled 2012–13 Boston–Indiana game.
+- Supported ten verified double-away neutral-site games in 2024–25 and 2025–26 without rewriting matchups.
+- Corrected nominal home-win denominators and preserved matching cache audit metadata.
+
+### Verification
+
+- 81 tests passed in 5.86 seconds; 40/40 seasons validated, 92,576 rows, 46,288 games, 100% coverage and no gaps.
+- Full historical coverage gate passed; all required recent seasons present.
+- Historical neutral-site inventory remains incomplete; redistribution rights unverified. See [Phase 2](docs/phase-2.md) and [Phase 2A](docs/phase-2-remediation.md) for review and release evidence.
+
+## Phase 1 — Pilot acquisition (prototype-phase-1)
+
+Historical milestone; `0.2.0` is the proposed mapping, not a retroactively published semantic release.
 
 ### Added
-- Initial Python project structure.
-- uv dependency management.
-- Centralized TOML configuration.
-- Configuration and run metadata modules.
-- DuckDB and Parquet smoke tests.
-- Core project documentation.
 
-### Verified
-- All five automated tests passed.
+- NBA Stats API LeagueGameLog integration and strict pilot validation.
+- Validated Parquet publication, caching, status CSV, diagnostic JSON, SHA-256 checks and known neutral-site identification.
+- 13 new tests and Phase 1 documentation.
+
+### Verification
+
+- 18 tests passed; 2023–24 pilot acquired 2,460 records, 1,230 games, 30 teams in 2.875 seconds with no warnings.
+- Cached execution and Git exclusions verified. See [Phase 1](docs/phase-1.md).
+
+## Phase 0 — Project foundation (prototype-phase-0)
+
+Historical milestone; `0.1.0` is the proposed mapping, not a retroactively published semantic release.
+
+### Added
+
+- Python 3.13.5 pin, uv dependency specification and lock, centralized TOML configuration and source/test layout.
+- Configuration, artifact path and unique run-ID utilities.
+- Synthetic team-game fixture and five automated tests, including imports and DuckDB/Parquet round trip.
+- README, ignore rules, roadmap, architecture and acceptance documentation.
+
+### Changed
+
+- Separated `foundation.py` into `config.py` and `run_metadata.py` with corresponding tests.
+
+### Verification
+
+- All five tests passed as reported by the maintainer; Phase 0 completed. See [Phase 0](docs/phase-0.md).
+
+## Release policy
+
+Keep pending changes under `[Unreleased]`. After local acceptance, update the package version and `uv.lock` metadata, move changes into a dated version heading, merge and verify main before creating the semantic tag. Use the actual release date; preserve historical milestone tags and do not fabricate earlier semantic releases. See [ROADMAP.md](ROADMAP.md) for planned work.
