@@ -4,7 +4,37 @@ Notable changes to this project are documented here. This file follows the [Keep
 
 ## [Unreleased]
 
-Target: `0.5.0` — Phase 4 model development. Historical run and CI acceptance pending.
+## [0.5.1] - 2026-11-30
+
+Phase 4A historical venue audit. Release preparation; publish only after the acceptance gates pass.
+
+### Added
+
+- Curated venue evidence and reviewed overrides under `data/reference/`, with exact date/team/game identity reconciliation and explicit unresolved classifications.
+- Venue audit inventory, registry hash checks and archived registry input for training.
+- 21 venue tests (158 expected total).
+
+### Fixed
+
+- Reconciled 35 additional international neutral games, including historical date corrections; known inventory increases from 102 to 137.
+- Replaced row-wise venue insertion with a bulk SQL insert from a registered pandas DataFrame, retaining table constraints.
+- Kept application configuration separate from reference data and limited Git tracking to curated CSVs.
+
+### Verification
+
+- 46,288 historical games; 92,576 audited team-game histories; 40,113 eligible rows; 22 predictors.
+- 4,139 development validation games; Elo log loss 0.63399, logistic 0.64820, ridge MAE 11.19913. No held-out scores reported.
+- Preliminary run `20261130T230833Z-151587eadc70`; uploaded metrics and report hashes match metadata. Clean versioned run and final CI verification pending.
+
+### Limitations
+
+- 46,151 venue classifications remain unresolved; nominal home is not confirmed home court. No comprehensive arena coverage or predictive performance improvement claimed.
+- Source rights, evidence review, full test verification and pre-holdout policy approval remain release gates.
+
+
+## [0.5.0] - 2026-11-30
+
+Phase 4 model development; published release. Merged main CI passed.
 
 ### Added
 
@@ -16,7 +46,7 @@ Target: `0.5.0` — Phase 4 model development. Historical run and CI acceptance 
 
 ### Fixed
 
-- Restore the missing Windows/Linux CI workflow; execution and full acceptance pending.
+- Restored the missing Windows/Linux CI workflow; both platforms passed for merged v0.5.0 main.
 
 ### Limitations
 

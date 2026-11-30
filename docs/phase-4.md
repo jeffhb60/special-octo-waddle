@@ -79,3 +79,7 @@ Model run metadata is not an authenticated signature. Verification assumes trust
 - [x] Update package version to 0.5.0, regenerate lock, rebuild compatible artifacts if training again; update versioned changelog, merge, verify main, and tag from main.
 
 Implementation preparation: 22 new dependency-independent tests passed in the preparation environment. The DuckDB input isolation integration test and the real historical training run require the maintainer's full locked environment. Actual model metrics and acceptance remain pending.
+
+## Phase 4A closeout
+
+Phase 4 was released as v0.5.0 on November 30, 2026, after Windows/Linux CI passed on merged main. Its original preliminary metrics remain historical evidence. Phase 4A supersedes the venue inventory and frozen development model run for Phase 5, without changing the original grids or proposed decision thresholds. See [Phase 4A](phase-4a.md) for the comparison and remaining acceptance gates. No holdout scoring has been performed in the provided run reports.

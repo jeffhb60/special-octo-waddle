@@ -15,7 +15,11 @@ A research prototype investigating how well historical NBA team performance pred
 | Offline build time | 6.149 s |
 | Database + feature export | 9.06 MB |
 
-These are local verification results from the Phase 3 build. See [the v0.4.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.4.0) and [Phase 3 acceptance record](docs/phase-3.md). Historical acquisition and feature engineering are complete. Phase 3A (`v0.4.1`) is merged and tagged, with CI and full acceptance still to be confirmed. Phase 4 (`v0.5.0` target) adds chronological model development; actual development results are pending. Locked backtesting and live forecasts remain planned.
+These are local verification results from the Phase 3 build. See [the v0.4.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.4.0) and [Phase 3 acceptance record](docs/phase-3.md). Historical acquisition and feature engineering are complete. Phase 3A and Phase 4 have been released; Windows/Linux CI passed for the v0.5.0 merged main. Phase 4A targets v0.5.1; locked backtesting and live forecasts remain planned.
+
+## Phase 4A — historical venue audit
+
+The corrected development run uses 137 known neutral games (previously 102), 40,113 eligible features and 4,139 validation games. Elo accuracy is 64.22% (log loss 0.63399), calibrated logistic accuracy 61.83% (log loss 0.64820), and ridge MAE 11.20 points. These are development results, not held-out scores. See [Phase 4A](docs/phase-4a.md) for commands, measured acceptance and limitations. Curated venue CSVs live in `data/reference/`; generated datasets and model artifacts remain ignored.
 
 ## Architecture
 

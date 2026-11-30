@@ -14,6 +14,7 @@ import tempfile
 import time
 
 from . import acquire, bulk_acquire, feature_engineering as fe
+from . import venue_audit
 from .config import ROOT, artifact_paths, load_config
 from .run_metadata import new_run_id
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
@@ -241,6 +242,8 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
                         for s in sources
                     ],
                 )
+                neutral, venue_hash, venue_report = venue_audit.apply_reviewed(db, root, neutral)
+                diagnostics["venue_audit"] = venue_report
                 fe.normalize_tables(db, neutral)
                 fe.create_features(db)
                 metrics = fe.validate_features(db)
@@ -263,7 +266,10 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
                     raise ValueError("Database run identity mismatch")
                 verify_export(db, export, metrics["eligible_games"])
             check_sources(directory, sources)
+            if venue_audit.registry_hash(root) != venue_hash:
+                raise ValueError("Venue registry changed during build")
             metadata = {
+                "venue_registry_sha256": venue_hash,
                 "run_id": run_id,
                 "created_at_utc": acquire.utc_now(),
                 "schema_version": str(config["project"]["schema_version"]),
