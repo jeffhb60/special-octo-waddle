@@ -1,6 +1,6 @@
 [project]
 name = "nba-forecasting"
-version = "0.4.1"
+version = "0.5.0"
 description = "NBA forecasting and analytics research prototype"
 readme = "README.md"
 requires-python = ">=3.13.5,<3.14"
