@@ -1,6 +1,6 @@
 # Phase 3 — Database and Feature Engineering
 
-Target release: `v0.4.0` (unreleased until local acceptance and post-merge verification).
+Released as `v0.4.0` (November 28, 2026 Eastern time).
 
 ## Objective and prerequisites
 
@@ -131,7 +131,7 @@ with duckdb.connect('data/nba.duckdb', read_only=True) as db:
               FROM features ORDER BY game_date, game_id LIMIT 10''').show()
 ```
 
-## Local acceptance record (fill in measured values)
+## Local acceptance record
 
 | Item | Result |
 | --- | --- |
@@ -143,9 +143,15 @@ with duckdb.connect('data/nba.duckdb', read_only=True) as db:
 | Independent audit rows | 92,576 |
 | Known neutral games | 102 |
 | Ambiguous venue games | 10 |
-| Eligible games / warmup exclusions | 40,135 |
+| Eligible games | 40,135 |
+| Warmup exclusions | 6,051 |
+| Total exclusions | 6,153 |
 | Eligible features | 22 |
-| Build duration and storage | 6.149 sec / 8,138,752 bytes |
+| Build duration | 6.149 sec |
+| Database bytes | 8,138,752 |
+| Feature Parquet bytes | 923,891 |
+| Explained shooting-percentage nulls | 292 (zero attempts; none unexplained) |
+| Build run | `20261129T030132Z-53c933d2373a` |
 
 - [x] Full tests pass without skips.
 - [x] Offline build succeeds; all source counts reconcile.
@@ -156,7 +162,7 @@ with duckdb.connect('data/nba.duckdb', read_only=True) as db:
 - [x] Record actual results; update root docs and versioned changelog.
 - [x] Bump package version to 0.4.0 and run `uv lock`, review dependency changes.
 - [x] Merge PR, sync main, run all tests and rebuild/verify outputs.
-- [x] Tag `prototype-phase-3` and `v0.4.0` on the verified main commit.
+- [x] Publish `prototype-phase-3` and `v0.4.0`. Both reference the original feature commit `cd69deb`; the squash-merged main commit `77475d3` has identical tracked file contents. Preserve the published tags.
 
 Phase 3 does not train models, fit scalers, choose final evaluation splits,
 perform live predictions, establish venue completeness or grant redistribution

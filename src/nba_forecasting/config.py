@@ -1,4 +1,5 @@
 """Project configuration and checkout-relative artifact paths."""
+
 from pathlib import Path
 import tomllib
 

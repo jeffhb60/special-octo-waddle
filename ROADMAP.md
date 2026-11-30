@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** Phases 0–2 complete; Phase 3 implemented, local verification pending (target v0.4.0). This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
+**Status:** Phases 0–3 complete (v0.4.0); Phase 3A quality hardening targets v0.4.1. This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
 
 See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for actual changes.
 
@@ -11,7 +11,8 @@ See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for
 | 0 — Foundation | Setup | Complete | Five tests passed; milestone completed |
 | 1 — Pilot acquisition | M0 | Complete | 18 tests passed; 2,460 records validated |
 | 2 — Historical collection | M1 | Complete | 81 tests passed; 40/40 seasons validated |
-| 3 — Data and features | M2 | Implementation delivered; verification pending | 102 tests and offline feature build required |
+| 3 — Data and features | M2 | Complete | 102 tests passed; 40,135 eligible games |
+| 3A — Quality hardening | — | Implementation pending acceptance | CI, compatibility checks, evaluation protocol |
 | 4 — Models and validation | M3A–B | Not started | Frozen models and development metrics |
 | 5 — Locked backtest | M4 | Not started | Final metrics and investment verdict |
 | 6 — Live forecasting | M4B | Not started | Preserved pre-tip forecasts and live scores |
@@ -73,11 +74,21 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Deliverables:** `data/nba.duckdb`, `data/features.parquet`, `data/features.manifest.json`, archived metadata and [Phase 3 acceptance record](docs/phase-3.md).
 
-**Exit gate:** All 102 tests pass without skips; all 40 historical seasons verified; 46,288 normalized games and 92,576 audited team histories; 22 ordered predictors with no eligible nulls; eligibility and venue diagnostics reviewed, read-back and manifest verification pass; core storage below 1 GB. Actual build results pending.
+**Exit gate:** All 102 tests pass without skips; all 40 historical seasons verified; 46,288 normalized games and 92,576 audited team histories; 22 ordered predictors with no eligible nulls; eligibility and venue diagnostics reviewed, read-back and manifest verification pass; core storage below 1 GB. Measured: 40,135 eligible games; 6,051 warmup and 102 known neutral exclusions; 102 tests passed; 6.149 seconds; 9.06 MB DB/export.
+
+## Phase 3A — Engineering quality and model readiness
+
+**Dependencies:** Phase 3. Target `v0.4.1`. See [Phase 3A](docs/phase-3a.md).
+
+- [ ] Synchronize locked direct and development dependencies; format and lint source/tests.
+- [ ] Pass the complete offline test suite on Windows and Linux CI with no skips; review coverage.
+- [ ] Rebuild features offline and pass the current-checkout compatibility gate.
+- [ ] Review and approve the evaluation protocol, including the locked holdout.
+- [ ] Verify and publish the patch release from main.
 
 ## Phase 4 — Baselines and model development
 
-**Dependencies:** Phase 3.
+**Dependencies:** Phase 3A. See [evaluation protocol](docs/evaluation-protocol.md).
 
 - [ ] 4.1 Reserve the latest 1–2 complete seasons as the locked test. Define at least three walk-forward development folds when coverage permits; implement constant home rate, always-home, constant mean/median margin and sequential Elo.
 - [ ] 4.2 Fit StandardScaler + LogisticRegression and StandardScaler + Ridge. Tune only within development; compare raw versus sigmoid-calibrated win probabilities using separate calibration periods.
@@ -131,7 +142,8 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 | 0 | 0.1.0 (historical milestone mapping only) |
 | 1 | 0.2.0 (historical milestone mapping only) |
 | 2 | 0.3.0 |
-| 3 | 0.4.0 (target) |
+| 3 | 0.4.0 (released) |
+| 3A | 0.4.1 (target) |
 | 4 | 0.5.0 (planned) |
 | 5 | 0.6.0 (planned) |
 | 6 | 0.7.0 (planned) |
@@ -147,4 +159,4 @@ Production work may include API client hardening, snapshots, migrations, version
 
 After the 22-feature benchmark, evaluate feature families individually: Elo input, season-to-date differential, efficiency and strength of schedule first; then pace, home/away splits, rest and travel. Paid injury, availability and odds data require reliable historical snapshots and evidence of incremental value.
 
-Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. Historical acquisition viability has been demonstrated; ongoing API reliability, Phase 3 runtime/storage, redistribution rights and predictive performance remain unverified.
+Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. Historical acquisition viability has been demonstrated; ongoing API reliability, redistribution rights and predictive performance remain unverified.
