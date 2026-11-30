@@ -15,14 +15,14 @@ A research prototype investigating how well historical NBA team performance pred
 | Offline build time | 6.149 s |
 | Database + feature export | 9.06 MB |
 
-These are local verification results from the Phase 3 build. See [the v0.4.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.4.0) and [Phase 3 acceptance record](docs/phase-3.md). Historical acquisition and feature engineering are complete. Phase 3A (`v0.4.1` candidate) adds CI, quality checks and a pre-training integrity gate; acceptance is pending. Model accuracy, backtesting and live forecasts are not yet implemented.
+These are local verification results from the Phase 3 build. See [the v0.4.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.4.0) and [Phase 3 acceptance record](docs/phase-3.md). Historical acquisition and feature engineering are complete. Phase 3A (`v0.4.1`) is merged and tagged, with CI and full acceptance still to be confirmed. Phase 4 (`v0.5.0` target) adds chronological model development; actual development results are pending. Locked backtesting and live forecasts remain planned.
 
 ## Architecture
 
 ```text
 NBA Stats API -> season Parquet -> validated DuckDB tables
                                   -> prior-only features -> feature Parquet
-                                  -> models / evaluation (planned)
+                                  -> development models -> locked evaluation (planned)
 ```
 
 Python, DuckDB, pandas, Parquet, scikit-learn, pytest and uv. The 22 predictors summarize each team's previous 3, 5 and 10 games plus rest and back-to-back indicators. Both teams require ten prior games within a season. Neutral-site games remain in team histories but reviewed neutral targets are excluded. The historical venue inventory is incomplete.
@@ -64,11 +64,15 @@ uv run --locked python -m nba_forecasting.feature_compatibility
 
 Generated outputs: `data/nba.duckdb`, `data/features.parquet`, `data/features.manifest.json` and `artifacts/feature_builds/<run_id>.json`. Use read-only DuckDB connections. Do not run concurrent writers/readers during publication. The compatibility gate checks the current feature contract, pipeline code, configuration, lock and all source hashes. Rebuild offline after relevant changes. Do not train on all numeric columns: only the ordered 22 predictors may be used. Targets `home_win` and `mov` are labels.
 
+## Model development (Phase 4)
+
+Read [Phase 4](docs/phase-4.md) and the [evaluation protocol](docs/evaluation-protocol.md) before training. The `nba_forecasting.train` command requires explicit protocol approval and a documented venue review. It saves frozen models and exact inputs under ignored `artifacts/model_runs/`. The final 2024–25 and 2025–26 seasons are excluded from development scores and reserved for Phase 5.
+
 ## Project documentation
 
 - [Architecture](ARCHITECTURE.md) and [engineering decisions](docs/decisions.md)
 - [Roadmap](ROADMAP.md) and [Changelog](CHANGELOG.md)
 - [Phase 3 acceptance](docs/phase-3.md) and [Phase 3A quality gate](docs/phase-3a.md)
-- [Proposed evaluation protocol](docs/evaluation-protocol.md)
+- [Proposed evaluation protocol](docs/evaluation-protocol.md) and [Phase 4 implementation](docs/phase-4.md)
 
 Source code lives under `src/nba_forecasting/`, tests under `tests/`, configuration in `config/project.toml`. Generated data and model artifacts are ignored. Data redistribution rights are not established by the repository's software license.
