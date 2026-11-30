@@ -2,6 +2,21 @@
 
 Notable changes to this project are documented here. This file follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure and uses [Semantic Versioning](https://semver.org/) for releases.
 
+## [0.4.1] - 2026-11-29
+
+Phase 3A quality hardening. 
+
+### Added
+
+- Pre-training artifact compatibility verification and regression tests for stale inputs.
+- Four-team scheduling regression test with unequal warmup and opponent histories.
+- Python version pin, explicit direct dependencies, engineering decisions and proposed chronological evaluation protocol.
+
+### Fixed
+
+- Synchronized release status and measured results across project documentation.
+- Documented the v0.4.0 tag/main commit identity distinction (identical file contents).
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
@@ -51,9 +66,9 @@ Notable changes to this project are documented here. This file follows the [Keep
 - Generated a 923,891-byte feature Parquet dataset. 
 - Required no additional dependencies or paid infrastructure.
 
-## [0.3.0] — Phase 2 historical acquisition
+## [0.3.0] - 2026-11-28
 
-Verification date: 2026-11-28. Confirm the actual semantic tag/release date against the repository before finalizing this heading.
+Published November 29 UTC (November 28 Eastern time).
 
 ### Added
 

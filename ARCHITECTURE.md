@@ -1,6 +1,6 @@
 # Architecture
 
-**Design:** Revision 3 (November 2026) · **Implementation status:** Phases 0–2 complete; Phase 3 implemented, local acceptance pending.
+**Design:** Revision 3A (November 2026) · **Implementation status:** Phases 0–3 complete; Phase 3A quality gate pending acceptance.
 
 The NBA Forecasting project is a single-machine, file-mediated research prototype. Its purpose is to determine whether free NBA game data and simple statistical models justify investment in a production forecasting platform. For implementation order and gates, see [ROADMAP.md](ROADMAP.md).
 
@@ -32,7 +32,7 @@ flowchart TD
     K --> L["5. Serve · optional Streamlit"]
 ```
 
-Acquisition is verified through Phase 2. The historical build is implemented in Phase 3, pending local acceptance; training, prediction, live and serving stages remain planned.
+Acquisition and historical feature construction were locally verified through Phase 3 (v0.4.0). Training, prediction, live and serving stages remain planned.
 
 | Stage | Responsibility | Write boundary |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ nba-forecasting/
 
 The Phase 0 source modules separate configuration and path resolution (`config.py`) from run identity and future reproducibility metadata (`run_metadata.py`). Tests mirror these responsibilities. Name modules by responsibility rather than phase; introduce additional packages only as needed.
 
-Future modules (`train`, `predict`, `forecast`, `serve`) will be introduced in their corresponding phases. Phase 3 targets package version `0.4.0`; feature contract version remains `1`. Generated data/model files are excluded from Git by default; maintain the committed `uv.lock`.
+Future modules (`train`, `predict`, `forecast`, `serve`) will be introduced in their corresponding phases. Phase 3 was released as `v0.4.0`; Phase 3A targets `v0.4.1`. Feature contract version remains `1`. Generated data/model files are excluded from Git by default; maintain the committed `uv.lock`.
 
 ## 4. Data contracts
 
@@ -104,7 +104,7 @@ Field lists describe logical contracts; exact physical column names and schema t
 
 Start with 2023–24 regular-season team-mode LeagueGameLog; validate 2,460 team-game rows and 1,230 games. Require unique keys, two distinct teams, one nominal home/away row except explicitly reviewed neutral-site pairs, complementary results and mirrored point differentials. Treat home win rate as a diagnostic, not a fixed acceptance threshold.
 
-The completed historical range is 1986–87 through 2025–26. Phase 2 validated all 40 seasons (92,576 rows, 46,288 games). Use conservative pacing (initially one second, jitter 0.8–1.5 seconds for bulk), bounded exponential backoff, independent retries and temporary writes promoted only after validation. Validate season-specific totals, not a universal 82-game formula. Only skip verified completed files; maintain separate refreshable active-season snapshots. Document data gaps, anomalies, source coverage and retrieval provenance.
+The completed historical range is 1986–87 through 2025–26. Phase 2 validated all 40 seasons (92,576 rows, 46,288 games). Use conservative pacing (initially one second, configured delay of at least one second plus 0–0.5 seconds of jitter for bulk), bounded exponential backoff, independent retries and temporary writes promoted only after validation. Validate season-specific totals, not a universal 82-game formula. Only skip verified completed files; maintain separate refreshable active-season snapshots. Document data gaps, anomalies, source coverage and retrieval provenance.
 
 The 2012–13 canceled Boston–Indiana placeholder is excluded only after verifying the exact two source records. Ten verified double-away neutral games in 2024–25 and 2025–26 are preserved without manufacturing a home role. The broad 50–70% nominal home-win diagnostic is a heuristic, not an acceptance threshold.
 
@@ -185,8 +185,12 @@ The optional Streamlit dashboard reads only approved prediction Parquet. Provide
 
 Record `run_id`, model/schema/feature versions, exact season splits, input and feature hashes, raw snapshot IDs, parameters, feature order, seed, dependency versions, Git commit and UTC execution time in `run_metadata.json`. Preserve run-specific metadata. Phase 3 retains stable latest DB/Parquet bytes, not all historic builds; archive exact input and feature bytes separately for frozen modeling runs. Never load untrusted joblib files. Document stage commands as implemented and keep the acceptance record current.
 
-Prototype targets: laptop CPU, no GPU, less than 1 GB core storage, $0 training and optional free hosting for fewer than 10 users. Historical API viability was demonstrated for the 40-season cache. Phase 3 build runtime/storage, ongoing API availability, legal redistribution, hosting cost and predictive performance remain to be verified. Defer managed databases, microservices, orchestration, model registries, CI/CD, play-by-play, tracking and paid data until the prototype justifies them. See the [roadmap](ROADMAP.md) for conditional production versions and candidate feature families.
+Prototype targets: laptop CPU, no GPU, less than 1 GB core storage, $0 training and optional free hosting for fewer than 10 users. Historical API viability was demonstrated for the 40-season cache. Phase 3 measured 6.149 seconds and 9.06 MB for the generated DB and feature export; ongoing API availability, legal redistribution, hosting cost and predictive performance remain to be verified. Defer managed databases, microservices, orchestration, model registries, deployment automation, play-by-play, tracking and paid data until the prototype justifies them. See the [roadmap](ROADMAP.md) for conditional production versions and candidate feature families.
 
 ## 10. Documentation maintenance
 
 Update this file when a design decision or interface contract changes; update ROADMAP.md when phase scope/status or gates change; update CHANGELOG.md for implemented changes. Keep README.md focused on setup and usage. Record measured evidence in phase acceptance records rather than representing plans as completed work.
+
+## Phase 3A quality gate
+
+The offline synthetic test suite runs on Windows and Linux using locked dependencies, with no skipped tests accepted. Ruff checks correctness rules and formatting; coverage is reported without a premature percentage threshold. The training boundary calls `feature_compatibility.verify_training_inputs()` before reading data. This additionally checks feature/schema contract, exact feature order, export schema, configuration, lock, relevant pipeline module hashes, all 40 source filenames/counts/hashes and the published build identity. A mismatch requires an offline rebuild; the gate is not a reader lock or protection against maliciously rewritten manifests. Preserve exact input bytes separately for frozen modeling runs. See [Phase 3A](docs/phase-3a.md) and the [evaluation protocol](docs/evaluation-protocol.md).
