@@ -11,6 +11,7 @@ import time
 import tomllib
 
 from . import acquire, build_features, feature_compatibility, model_protocol as protocol
+from . import venue_audit
 from .config import ROOT, artifact_paths, load_config
 from .development import develop, leakage_probe
 from .feature_engineering import EXPORT_COLUMNS, FEATURE_COLUMNS
@@ -50,6 +51,14 @@ def snapshot(root, directory, record):
     ):
         source = root / rel
         copy_verified(source, directory / "project" / rel, acquire.sha256(source))
+    if record.get("venue_registry_sha256") is not None:
+        copy_verified(
+            root / venue_audit.OVERRIDES,
+            directory / "project" / venue_audit.OVERRIDES,
+            record["venue_registry_sha256"],
+        )
+        policy = root / "docs/phase-4a.md"
+        copy_verified(policy, directory / "project/docs/phase-4a.md", acquire.sha256(policy))
     for source in sorted((root / "src/nba_forecasting").glob("*.py")):
         copy_verified(
             source, directory / "project/src/nba_forecasting" / source.name, acquire.sha256(source)

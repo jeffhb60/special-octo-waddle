@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** Phases 0–3 complete; Phase 3A merged/tagged v0.4.1 with CI acceptance pending; Phase 4 implementation targets v0.5.0. This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
+**Status:** Phases 0–4 released; Phase 4A development complete, release checks pending; Phase 5 not started. See the milestone gates below.
 
 See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for actual changes.
 
@@ -12,8 +12,9 @@ See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for
 | 1 — Pilot acquisition | M0 | Complete | 18 tests passed; 2,460 records validated |
 | 2 — Historical collection | M1 | Complete | 81 tests passed; 40/40 seasons validated |
 | 3 — Data and features | M2 | Complete | 102 tests passed; 40,135 eligible games |
-| 3A — Quality hardening | — | Merged/tagged; CI acceptance pending | CI, compatibility checks, evaluation protocol |
-| 4 — Models and validation | M3A–B | Implemented; local acceptance pending | Frozen models and development metrics |
+| 3A — Quality hardening | — | Released | v0.4.1; CI restored and verified in v0.5.0 |
+| 4 — Models and validation | M3A–B | Released | v0.5.0, development results and passing CI |
+| 4A — Historical venue audit | — | Development complete; release pending | 35 new neutrals, 137 total; 4,139 validation games |
 | 5 — Locked backtest | M4 | Not started | Final metrics and investment verdict |
 | 6 — Live forecasting | M4B | Not started | Preserved pre-tip forecasts and live scores |
 | 7 — Optional dashboard | M5 | Not started | Read-only Streamlit app |
@@ -102,7 +103,7 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 ## Phase 5 — Locked historical backtest and verdict
 
-**Dependencies:** Phase 4.
+**Dependencies:** Phase 4A release and frozen evaluation protocol.
 
 - [ ] 5.1 Score held-out seasons once using frozen pipelines. Update team histories and Elo state only from prior available results; never refit on test data.
 - [ ] 5.2 Compare on matched games; report metrics by season, calibration bins and counts, coverage, largest misses and paired time-block uncertainty where feasible.
@@ -144,7 +145,8 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 | 2 | 0.3.0 |
 | 3 | 0.4.0 (released) |
 | 3A | 0.4.1 (target) |
-| 4 | 0.5.0 (planned) |
+| 4 | 0.5.0 (released) |
+| 4A | 0.5.1 (target) |
 | 5 | 0.6.0 (planned) |
 | 6 | 0.7.0 (planned) |
 | 7 | 0.8.0 (optional) |
@@ -160,3 +162,7 @@ Production work may include API client hardening, snapshots, migrations, version
 After the 22-feature benchmark, evaluate feature families individually: Elo input, season-to-date differential, efficiency and strength of schedule first; then pace, home/away splits, rest and travel. Paid injury, availability and odds data require reliable historical snapshots and evidence of incremental value.
 
 Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/optional hosting. Historical acquisition viability has been demonstrated; ongoing API reliability, redistribution rights and predictive performance remain unverified.
+
+## Phase 4A closeout
+
+Target v0.5.1: targeted audit with corrected reference CSVs, exact reconciliation, efficient bulk insertion, registry compatibility, preserved source counts and repeated development. See [Phase 4A acceptance](docs/phase-4a.md). Exit gate: full no-skip tests, reviewed sources and residual policy, clean v0.5.1 frozen run with hashes verified, passing Windows/Linux CI and release. Phase 5 must use that frozen run, not the uncorrected v0.5.0 artifacts. Do not score reserved seasons before approval.

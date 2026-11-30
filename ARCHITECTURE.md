@@ -1,6 +1,6 @@
 # Architecture
 
-**Design:** Revision 4 (November 2026) · **Implementation status:** Phases 0–3 complete; Phase 3A merged/tagged with CI verification pending; Phase 4 implementation awaiting local acceptance.
+**Design:** Revision 5 (November 2026) · **Implementation status:** Phases 0–4 released; Phase 4A development rerun completed, v0.5.1 release checks pending; Phase 5 not started.
 
 The NBA Forecasting project is a single-machine, file-mediated research prototype. Its purpose is to determine whether free NBA game data and simple statistical models justify investment in a production forecasting platform. For implementation order and gates, see [ROADMAP.md](ROADMAP.md).
 
@@ -32,7 +32,7 @@ flowchart TD
     K --> L["5. Serve · optional Streamlit"]
 ```
 
-Acquisition and historical feature construction were locally verified through Phase 3 (v0.4.0). Training, prediction, live and serving stages remain planned.
+Acquisition and historical feature construction were locally verified through Phase 3 (v0.4.0). Historical model training is implemented; locked prediction, live and serving stages remain planned.
 
 | Stage | Responsibility | Write boundary |
 | --- | --- | --- |
@@ -193,8 +193,12 @@ Update this file when a design decision or interface contract changes; update RO
 
 ## Phase 3A quality gate
 
-The offline synthetic test suite is intended to run on Windows and Linux using locked dependencies, with no skipped tests accepted. The workflow was missing from the v0.4.1 tagged tree and is included for restoration; CI execution is pending. Ruff checks correctness rules and formatting; coverage is reported without a premature percentage threshold. The training boundary calls `feature_compatibility.verify_training_inputs()` before reading data. This additionally checks feature/schema contract, exact feature order, export schema, configuration, lock, relevant pipeline module hashes, all 40 source filenames/counts/hashes and the published build identity. A mismatch requires an offline rebuild; the gate is not a reader lock or protection against maliciously rewritten manifests. Preserve exact input bytes separately for frozen modeling runs. See [Phase 3A](docs/phase-3a.md) and the [evaluation protocol](docs/evaluation-protocol.md).
+The offline synthetic test suite is intended to run on Windows and Linux using locked dependencies, with no skipped tests accepted. The workflow was missing from the v0.4.1 tagged tree; it was restored in Phase 4 and passed on Windows and Linux for merged v0.5.0 main. Ruff checks correctness rules and formatting; coverage is reported without a premature percentage threshold. The training boundary calls `feature_compatibility.verify_training_inputs()` before reading data. This additionally checks feature/schema contract, exact feature order, export schema, configuration, lock, relevant pipeline module hashes, all 40 source filenames/counts/hashes and the published build identity. A mismatch requires an offline rebuild; the gate is not a reader lock or protection against maliciously rewritten manifests. Preserve exact input bytes separately for frozen modeling runs. See [Phase 3A](docs/phase-3a.md) and the [evaluation protocol](docs/evaluation-protocol.md).
 
 ## Phase 4 model development
 
 `train.py` verifies Phase 3A compatibility, snapshots and hashes inputs, filters reserved seasons before materializing development rows, and stages a unique run directory. `model_protocol.py` defines four development folds and deterministic grids; `models.py` fits training-only scalers and models, with calibration on a disjoint season; `elo.py` replays complete development histories with date-batched updates; `development.py` selects by matched-game log loss or MAE. A separate current-inclusive diagnostic never enters selection. Frozen logistic, optional calibrator, ridge, Elo state, metrics and run metadata live in `artifacts/model_runs/<run_id>/` with exact archived inputs. No holdout metrics are computed. See [Phase 4](docs/phase-4.md) for commands, grids, limitations and acceptance.
+
+## Phase 4A closeout
+
+Venue metadata is a separate reference input: `data/reference/venue_evidence.csv` is the curated candidate list and `data/reference/venue_overrides.csv` is the approved registry. `config/project.toml` contains settings, not datasets. Optional raw venue downloads remain ignored under `data/venues/raw/`. The staged feature builder reconciles the registry using exact identities, records its hash and bulk inserts the metadata-only `venue_audit` table using a registered pandas DataFrame. The compatibility gate rejects stale registry bytes. Training archives the approved CSV and the policy alongside its frozen inputs. No additional dependencies or feature-contract change. See [Phase 4A](docs/phase-4a.md) for residual uncertainty and measured results.

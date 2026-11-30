@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from . import acquire, build_features, feature_engineering as fe
+from . import venue_audit
 from .config import ROOT, artifact_paths, load_config
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
 
@@ -20,6 +21,7 @@ PIPELINE_MODULES = (
     "game_log_validation.py",
     "run_metadata.py",
     "season_rules.py",
+    "venue_audit.py",
 )
 
 
@@ -35,6 +37,9 @@ def verify_training_inputs(root: Path = ROOT) -> dict:
     freeze exact artifact bytes separately for a modeling run.
     """
     record = build_features.verify_latest(root)
+    require_match(
+        record.get("venue_registry_sha256"), venue_audit.registry_hash(root), "venue registry"
+    )
     config = load_config(root)
     paths = artifact_paths(root)
     fe.check_settings(config["features"])
