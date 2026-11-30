@@ -2,6 +2,27 @@
 
 Notable changes to this project are documented here. This file follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure and uses [Semantic Versioning](https://semver.org/) for releases.
 
+## [Unreleased]
+
+Target: `0.5.0` — Phase 4 model development. Historical run and CI acceptance pending.
+
+### Added
+
+- Four chronological development folds, two historical training ranges and explicit final-season isolation.
+- Training-only scaling, logistic classification, separate sigmoid calibration, ridge margin prediction, date-batched sequential Elo and trivial baselines.
+- Matched-game pooled/by-season metrics, calibration bins, fixed candidate grids and reproducible final model selection.
+- Isolated current-inclusive leakage diagnostic, frozen model artifacts, input snapshots and SHA-256 run metadata.
+- 23 synthetic and integration tests for development safety, scoring and source isolation.
+
+### Fixed
+
+- Restore the missing Windows/Linux CI workflow; execution and full acceptance pending.
+
+### Limitations
+
+- Venue review and protocol approval required before development training; venue completeness remains unresolved.
+- No held-out scores, live forecasts or predictive accuracy claims.
+
 ## [0.4.1] - 2026-11-29
 
 Phase 3A quality hardening. 

@@ -1,6 +1,6 @@
 # Architecture
 
-**Design:** Revision 3A (November 2026) · **Implementation status:** Phases 0–3 complete; Phase 3A quality gate pending acceptance.
+**Design:** Revision 4 (November 2026) · **Implementation status:** Phases 0–3 complete; Phase 3A merged/tagged with CI verification pending; Phase 4 implementation awaiting local acceptance.
 
 The NBA Forecasting project is a single-machine, file-mediated research prototype. Its purpose is to determine whether free NBA game data and simple statistical models justify investment in a production forecasting platform. For implementation order and gates, see [ROADMAP.md](ROADMAP.md).
 
@@ -80,7 +80,7 @@ nba-forecasting/
 
 The Phase 0 source modules separate configuration and path resolution (`config.py`) from run identity and future reproducibility metadata (`run_metadata.py`). Tests mirror these responsibilities. Name modules by responsibility rather than phase; introduce additional packages only as needed.
 
-Future modules (`train`, `predict`, `forecast`, `serve`) will be introduced in their corresponding phases. Phase 3 was released as `v0.4.0`; Phase 3A targets `v0.4.1`. Feature contract version remains `1`. Generated data/model files are excluded from Git by default; maintain the committed `uv.lock`.
+`train` is implemented in Phase 4; `predict`, `forecast` and `serve` are planned. Phase 3 was released as `v0.4.0`; Phase 3A targets `v0.4.1`. Feature contract version remains `1`. Generated data/model files are excluded from Git by default; maintain the committed `uv.lock`.
 
 ## 4. Data contracts
 
@@ -193,4 +193,8 @@ Update this file when a design decision or interface contract changes; update RO
 
 ## Phase 3A quality gate
 
-The offline synthetic test suite runs on Windows and Linux using locked dependencies, with no skipped tests accepted. Ruff checks correctness rules and formatting; coverage is reported without a premature percentage threshold. The training boundary calls `feature_compatibility.verify_training_inputs()` before reading data. This additionally checks feature/schema contract, exact feature order, export schema, configuration, lock, relevant pipeline module hashes, all 40 source filenames/counts/hashes and the published build identity. A mismatch requires an offline rebuild; the gate is not a reader lock or protection against maliciously rewritten manifests. Preserve exact input bytes separately for frozen modeling runs. See [Phase 3A](docs/phase-3a.md) and the [evaluation protocol](docs/evaluation-protocol.md).
+The offline synthetic test suite is intended to run on Windows and Linux using locked dependencies, with no skipped tests accepted. The workflow was missing from the v0.4.1 tagged tree and is included for restoration; CI execution is pending. Ruff checks correctness rules and formatting; coverage is reported without a premature percentage threshold. The training boundary calls `feature_compatibility.verify_training_inputs()` before reading data. This additionally checks feature/schema contract, exact feature order, export schema, configuration, lock, relevant pipeline module hashes, all 40 source filenames/counts/hashes and the published build identity. A mismatch requires an offline rebuild; the gate is not a reader lock or protection against maliciously rewritten manifests. Preserve exact input bytes separately for frozen modeling runs. See [Phase 3A](docs/phase-3a.md) and the [evaluation protocol](docs/evaluation-protocol.md).
+
+## Phase 4 model development
+
+`train.py` verifies Phase 3A compatibility, snapshots and hashes inputs, filters reserved seasons before materializing development rows, and stages a unique run directory. `model_protocol.py` defines four development folds and deterministic grids; `models.py` fits training-only scalers and models, with calibration on a disjoint season; `elo.py` replays complete development histories with date-batched updates; `development.py` selects by matched-game log loss or MAE. A separate current-inclusive diagnostic never enters selection. Frozen logistic, optional calibrator, ridge, Elo state, metrics and run metadata live in `artifacts/model_runs/<run_id>/` with exact archived inputs. No holdout metrics are computed. See [Phase 4](docs/phase-4.md) for commands, grids, limitations and acceptance.

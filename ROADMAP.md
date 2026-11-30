@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** Phases 0–3 complete (v0.4.0); Phase 3A quality hardening targets v0.4.1. This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
+**Status:** Phases 0–3 complete; Phase 3A merged/tagged v0.4.1 with CI acceptance pending; Phase 4 implementation targets v0.5.0. This is the implementation plan for the decision-first NBA forecasting prototype, based on the revised architecture and eight-phase implementation roadmap (November 2026).
 
 See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for actual changes.
 
@@ -12,8 +12,8 @@ See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for
 | 1 — Pilot acquisition | M0 | Complete | 18 tests passed; 2,460 records validated |
 | 2 — Historical collection | M1 | Complete | 81 tests passed; 40/40 seasons validated |
 | 3 — Data and features | M2 | Complete | 102 tests passed; 40,135 eligible games |
-| 3A — Quality hardening | — | Implementation pending acceptance | CI, compatibility checks, evaluation protocol |
-| 4 — Models and validation | M3A–B | Not started | Frozen models and development metrics |
+| 3A — Quality hardening | — | Merged/tagged; CI acceptance pending | CI, compatibility checks, evaluation protocol |
+| 4 — Models and validation | M3A–B | Implemented; local acceptance pending | Frozen models and development metrics |
 | 5 — Locked backtest | M4 | Not started | Final metrics and investment verdict |
 | 6 — Live forecasting | M4B | Not started | Preserved pre-tip forecasts and live scores |
 | 7 — Optional dashboard | M5 | Not started | Read-only Streamlit app |
@@ -88,7 +88,7 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 ## Phase 4 — Baselines and model development
 
-**Dependencies:** Phase 3A. See [evaluation protocol](docs/evaluation-protocol.md).
+**Dependencies:** Phase 3A. See [evaluation protocol](docs/evaluation-protocol.md) and [Phase 4 implementation](docs/phase-4.md).
 
 - [ ] 4.1 Reserve the latest 1–2 complete seasons as the locked test. Define at least three walk-forward development folds when coverage permits; implement constant home rate, always-home, constant mean/median margin and sequential Elo.
 - [ ] 4.2 Fit StandardScaler + LogisticRegression and StandardScaler + Ridge. Tune only within development; compare raw versus sigmoid-calibrated win probabilities using separate calibration periods.
@@ -98,7 +98,7 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 
 **Deliverables:** Model artifacts, Elo policy, `metrics.json`, `run_metadata.json` and development report.
 
-**Exit gate:** Selection and evaluation rules recorded; frozen artifacts reproducible before final-test access.
+**Exit gate:** 137 tests pass with no skips; compatibility, venue review, CI, real development run and frozen artifact review pass. Selection and evaluation rules recorded; frozen artifacts reproducible before final-test access. Implementation exists; do not mark acceptance complete until measured.
 
 ## Phase 5 — Locked historical backtest and verdict
 
