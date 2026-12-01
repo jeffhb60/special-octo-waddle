@@ -4,9 +4,29 @@ Notable changes to this project are documented here. This file follows the [Keep
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
+Phase 5 locked historical backtesting (release candidate until engineering checks pass).
+
+### Added
+
+- Pinned v0.5.1 artifact integrity and runtime preflight; frozen logistic/ridge inference and date-batched Elo continuation.
+- Matched historical backtesting, pooled and seasonal metrics, calibration bins, paired 14-day block-bootstrap intervals, immutable staged output publication.
+- Synthetic orchestration regression tests and local repeat-output integrity comparison.
+
+### Verification
+
+- First locked run `20261201T000705Z-e030b68f716e`: 2,142 matched games, all predictive gates passed; Elo 66.81% accuracy, logistic 65.13%, ridge MAE 11.63 points. See [Phase 5 results](docs/phase-5-results.md).
+- Original local test suite: 178 passed; all 73 frozen files verified. Closeout tests, repeat verification and cross-platform CI remain gates before publication.
+
+### Limitations
+
+- No refitting or recalibration. Unknown venues retain nominal-home status; two historical seasons do not establish live performance. Logistic's point-estimate tolerance passed, not formal statistical noninferiority.
+
+
 ## [0.5.1] - 2026-11-30
 
-Phase 4A historical venue audit. Release preparation; publish only after the acceptance gates pass.
+Phase 4A historical venue audit; published v0.5.1.
 
 ### Added
 
@@ -24,7 +44,7 @@ Phase 4A historical venue audit. Release preparation; publish only after the acc
 
 - 46,288 historical games; 92,576 audited team-game histories; 40,113 eligible rows; 22 predictors.
 - 4,139 development validation games; Elo log loss 0.63399, logistic 0.64820, ridge MAE 11.19913. No held-out scores reported.
-- Preliminary run `20261130T230833Z-151587eadc70`; uploaded metrics and report hashes match metadata. Clean versioned run and final CI verification pending.
+- Preliminary run `20261130T230833Z-151587eadc70`; uploaded metrics and report hashes match metadata. Clean v0.5.1 frozen run and merged-main CI subsequently verified; see Phase 5 results for provenance.
 
 ### Limitations
 
