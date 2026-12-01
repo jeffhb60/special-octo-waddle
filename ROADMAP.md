@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** Phases 0–4 released; Phase 4A development complete, release checks pending; Phase 5 not started. See the milestone gates below.
+**Status:** Phases 0–4A released; Phase 5 predictive verdict PROCEED, engineering release checks pending. See the milestone gates below.
 
 See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for actual changes.
 
@@ -14,8 +14,8 @@ See [Architecture](ARCHITECTURE.md) for design and [Changelog](CHANGELOG.md) for
 | 3 — Data and features | M2 | Complete | 102 tests passed; 40,135 eligible games |
 | 3A — Quality hardening | — | Released | v0.4.1; CI restored and verified in v0.5.0 |
 | 4 — Models and validation | M3A–B | Released | v0.5.0, development results and passing CI |
-| 4A — Historical venue audit | — | Development complete; release pending | 35 new neutrals, 137 total; 4,139 validation games |
-| 5 — Locked backtest | M4 | Not started | Final metrics and investment verdict |
+| 4A — Historical venue audit | — | Released v0.5.1 | 35 new neutrals, 137 total; 4,139 validation games |
+| 5 — Locked backtest | M4 | Predictive gates passed; release checks pending | 2,142 matched games; PROCEED |
 | 6 — Live forecasting | M4B | Not started | Preserved pre-tip forecasts and live scores |
 | 7 — Optional dashboard | M5 | Not started | Read-only Streamlit app |
 
@@ -146,7 +146,7 @@ Phases 0–5 are the core research prototype. Phase 6 follows a proceed verdict;
 | 3 | 0.4.0 (released) |
 | 3A | 0.4.1 (target) |
 | 4 | 0.5.0 (released) |
-| 4A | 0.5.1 (target) |
+| 4A | 0.5.1 |
 | 5 | 0.6.0 (planned) |
 | 6 | 0.7.0 (planned) |
 | 7 | 0.8.0 (optional) |
@@ -166,3 +166,7 @@ Resource targets: laptop CPU, no GPU, under 1 GB core storage and $0 training/op
 ## Phase 4A closeout
 
 Target v0.5.1: targeted audit with corrected reference CSVs, exact reconciliation, efficient bulk insertion, registry compatibility, preserved source counts and repeated development. See [Phase 4A acceptance](docs/phase-4a.md). Exit gate: full no-skip tests, reviewed sources and residual policy, clean v0.5.1 frozen run with hashes verified, passing Windows/Linux CI and release. Phase 5 must use that frozen run, not the uncorrected v0.5.0 artifacts. Do not score reserved seasons before approval.
+
+## Phase 5 — locked evaluation results
+
+The first locked historical run passed all predictive gates; see [acceptance record](docs/phase-5-results.md). Remaining engineering gates: synthetic orchestration regression tests, repeat output integrity/equality, version and locked dependencies, documentation review, PR/main CI, tags and prerelease. Phase 6 uses Elo primary, logistic secondary, ridge margin; no holdout-driven tuning.

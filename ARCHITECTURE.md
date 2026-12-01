@@ -1,6 +1,6 @@
 # Architecture
 
-**Design:** Revision 5 (November 2026) · **Implementation status:** Phases 0–4 released; Phase 4A development rerun completed, v0.5.1 release checks pending; Phase 5 not started.
+**Design:** Revision 5 (November 2026) · **Implementation status:** Phases 0–4A released; Phase 5 locked evaluation implemented and predictive gates passed; v0.6.0 release verification pending.
 
 The NBA Forecasting project is a single-machine, file-mediated research prototype. Its purpose is to determine whether free NBA game data and simple statistical models justify investment in a production forecasting platform. For implementation order and gates, see [ROADMAP.md](ROADMAP.md).
 
@@ -32,7 +32,7 @@ flowchart TD
     K --> L["5. Serve · optional Streamlit"]
 ```
 
-Acquisition and historical feature construction were locally verified through Phase 3 (v0.4.0). Historical model training is implemented; locked prediction, live and serving stages remain planned.
+Acquisition and historical feature construction were locally verified through Phase 3 (v0.4.0). Historical training and locked backtesting are implemented; live and serving stages remain planned.
 
 | Stage | Responsibility | Write boundary |
 | --- | --- | --- |
@@ -202,3 +202,7 @@ The offline synthetic test suite is intended to run on Windows and Linux using l
 ## Phase 4A closeout
 
 Venue metadata is a separate reference input: `data/reference/venue_evidence.csv` is the curated candidate list and `data/reference/venue_overrides.csv` is the approved registry. `config/project.toml` contains settings, not datasets. Optional raw venue downloads remain ignored under `data/venues/raw/`. The staged feature builder reconciles the registry using exact identities, records its hash and bulk inserts the metadata-only `venue_audit` table using a registered pandas DataFrame. The compatibility gate rejects stale registry bytes. Training archives the approved CSV and the policy alongside its frozen inputs. No additional dependencies or feature-contract change. See [Phase 4A](docs/phase-4a.md) for residual uncertainty and measured results.
+
+## Phase 5 — locked evaluation results
+
+The backtest pins the exact v0.5.1 model manifest and verifies archived input/output hashes and runtime before loading trusted local estimators. `locked_inputs.py` verifies provenance, `predict.py` performs frozen inference and date-batched Elo continuation, `evaluation.py` computes matched metrics, `uncertainty.py` computes paired block intervals, and `backtest.py` publishes a unique staged run only after rechecking input integrity and Git state. Original frozen models and the original protocol remain unchanged. The results and closeout gates are in [Phase 5 results](docs/phase-5-results.md).

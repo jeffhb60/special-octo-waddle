@@ -15,7 +15,7 @@ A research prototype investigating how well historical NBA team performance pred
 | Offline build time | 6.149 s |
 | Database + feature export | 9.06 MB |
 
-These are local verification results from the Phase 3 build. See [the v0.4.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.4.0) and [Phase 3 acceptance record](docs/phase-3.md). Historical acquisition and feature engineering are complete. Phase 3A and Phase 4 have been released; Windows/Linux CI passed for the v0.5.0 merged main. Phase 4A targets v0.5.1; locked backtesting and live forecasts remain planned.
+These are local verification results from the Phase 3 build. See [the v0.4.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.4.0) and [Phase 3 acceptance record](docs/phase-3.md). Historical acquisition and feature engineering are complete. Phase 3A and Phase 4 have been released; Windows/Linux CI passed for the v0.5.0 merged main. Phase 4A v0.5.1 is released. Phase 5 locked backtesting passed its predictive gates; v0.6.0 release verification is pending. Live forecasting remains planned.
 
 ## Phase 4A — historical venue audit
 
@@ -26,7 +26,7 @@ The corrected development run uses 137 known neutral games (previously 102), 40,
 ```text
 NBA Stats API -> season Parquet -> validated DuckDB tables
                                   -> prior-only features -> feature Parquet
-                                  -> development models -> locked evaluation (planned)
+                                  -> development models -> locked evaluation
 ```
 
 Python, DuckDB, pandas, Parquet, scikit-learn, pytest and uv. The 22 predictors summarize each team's previous 3, 5 and 10 games plus rest and back-to-back indicators. Both teams require ten prior games within a season. Neutral-site games remain in team histories but reviewed neutral targets are excluded. The historical venue inventory is incomplete.
@@ -80,3 +80,7 @@ Read [Phase 4](docs/phase-4.md) and the [evaluation protocol](docs/evaluation-pr
 - [Proposed evaluation protocol](docs/evaluation-protocol.md) and [Phase 4 implementation](docs/phase-4.md)
 
 Source code lives under `src/nba_forecasting/`, tests under `tests/`, configuration in `config/project.toml`. Generated data and model artifacts are ignored. Data redistribution rights are not established by the repository's software license.
+
+## Phase 5 — locked evaluation results
+
+On 2,142 matched eligible games in 2024–25 and 2025–26, frozen Elo achieved 66.81% accuracy (log loss 0.60916), calibrated logistic 65.13% (0.61784), and ridge MAE 11.63 points versus 13.05 for its median baseline. All predeclared point-estimate gates passed. See [Phase 5 results](docs/phase-5-results.md) for uncertainty, provenance, release gates and limitations. These are historical results, not a live or betting performance claim.
