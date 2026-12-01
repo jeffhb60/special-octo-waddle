@@ -91,9 +91,17 @@ class Ridge:
         return pd.Series([3.5] * len(x)).to_numpy()
 
 
-def predict(schedule, results, state=None):
+def predict(schedule, results, state=None, *, observed_log_ids=frozenset()):
     return forecast.forecast_day(
-        schedule, results, state or anchor(), DAY, NOW, Classifier(), Calibrator(), Ridge()
+        schedule,
+        results,
+        state or anchor(),
+        DAY,
+        NOW,
+        Classifier(),
+        Calibrator(),
+        Ridge(),
+        observed_log_ids=observed_log_ids,
     )
 
 
@@ -275,10 +283,70 @@ def test_live_archive_rejects_tampering(tmp_path):
         live.read_ledger(tmp_path, "policy")
 
 
-def test_scheduled_game_with_result_log_fails_closed():
+def test_scheduled_game_with_result_log_is_quarantined():
     g = raw_game(1)
-    with pytest.raises(ValueError, match="Game log exists for a scheduled game"):
-        data.completed_games(log_for(g), data.parse_schedule(payload(g)), DAY, NOW)
+    other = raw_game(2, home="3", away="4")
+    log = log_for(g)
+    schedule = data.parse_schedule(payload(g, other))
+    results = data.completed_games(log, schedule, DAY, NOW)
+    assert results == {}
+    rows, excluded, _, replay = predict(schedule, results, observed_log_ids=data.log_game_ids(log))
+    assert [r["game_id"] for r in rows] == [other["gameId"]]
+    assert excluded == [{"game_id": g["gameId"], "reason": "scheduled_game_has_log_rows"}]
+    assert replay["prior_history_games"] == 0
+
+
+@pytest.mark.parametrize("status", [1, 2])
+def test_prior_day_unconfirmed_log_rejected(status):
+    g = raw_game(1, DAY - timedelta(days=1), status)
+    with pytest.raises(ValueError, match="Prior game not confirmed final"):
+        data.validate_snapshot(log_for(g), payload(g), NOW)
+
+
+def test_future_log_rejected():
+    g = raw_game(1, DAY + timedelta(days=1))
+    with pytest.raises(ValueError, match="Game log date disagreement"):
+        data.validate_snapshot(log_for(g), payload(g), NOW)
+
+
+def test_log_schedule_date_disagreement_rejected():
+    g = raw_game(1)
+    log = log_for(g)
+    log["GAME_DATE"] = (DAY - timedelta(days=1)).isoformat()
+    with pytest.raises(ValueError, match="Game log date disagreement"):
+        data.validate_snapshot(log, payload(g), NOW)
+
+
+def test_acquisition_falls_back_on_inconsistent_prior_schedule(monkeypatch):
+    import io
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    stale = raw_game(1, DAY - timedelta(days=1), 1)
+    final = raw_game(1, DAY - timedelta(days=1), 3)
+    log = log_for(final)
+    endpoints = ModuleType("nba_api.stats.endpoints")
+    endpoints.leaguegamelog = SimpleNamespace(
+        LeagueGameLog=lambda **kwargs: SimpleNamespace(get_data_frames=lambda: [log])
+    )
+    endpoints.scheduleleaguev2 = SimpleNamespace(
+        ScheduleLeagueV2=lambda **kwargs: pytest.fail("Fallback API not needed")
+    )
+    for name, mod in (
+        ("nba_api", ModuleType("nba_api")),
+        ("nba_api.stats", ModuleType("nba_api.stats")),
+        ("nba_api.stats.endpoints", endpoints),
+    ):
+        monkeypatch.setitem(sys.modules, name, mod)
+    monkeypatch.setattr(data, "utc_now", lambda: NOW)
+    replies = iter([payload(stale), payload(final)])
+    monkeypatch.setattr(
+        data, "urlopen", lambda *args, **kwargs: io.StringIO(json.dumps(next(replies)))
+    )
+    got_log, got_schedule, meta = data.acquire()
+    assert got_log.equals(log) and got_schedule == payload(final)
+    assert meta["schedule_source"] == data.SCHEDULE_URLS[1]
+    assert "Prior game not confirmed final" in meta["rejected_schedule_sources"][0]
 
 
 def test_two_live_runs_archive_and_reconcile(tmp_path, monkeypatch):

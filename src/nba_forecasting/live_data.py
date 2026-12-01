@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 import json
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -115,6 +116,11 @@ def integer(value):
     return n
 
 
+def log_game_ids(log):
+    """Any observed game-log row makes its game unsafe to forecast."""
+    return set(log["GAME_ID"].astype(str).str.zfill(10))
+
+
 def completed_games(log, schedule, cutoff, observed):
     """Return verified finals; every active game before cutoff must be accounted for.
 
@@ -134,12 +140,18 @@ def completed_games(log, schedule, cutoff, observed):
         if gid not in schedule:
             raise ValueError(f"Game log not in regular-season schedule: {gid}")
         g = schedule[gid]
+        if g.day > cutoff or set(pair.GAME_DATE) != {g.day}:
+            raise ValueError(
+                f"Game log date disagreement: {gid}; schedule={g.day}; cutoff={cutoff}"
+            )
         if g.status != 3:
-            if g.status == 1:
-                raise ValueError(f"Game log exists for a scheduled game: {gid}")
             if g.day < cutoff:
-                raise ValueError(f"Prior game not confirmed final: {gid}")
-            continue  # do not ingest in-progress or unconfirmed results
+                raise ValueError(
+                    f"Prior game not confirmed final: {gid}; date={g.day}; status={g.status}; cutoff={cutoff}"
+                )
+            # Current-day rows with stale/nonfinal schedule status are quarantined.
+            # The caller must also exclude every observed log ID from forecasting.
+            continue
         if (
             not g.active
             or g.neutral is None
@@ -181,6 +193,13 @@ def completed_games(log, schedule, cutoff, observed):
     return results
 
 
+def validate_snapshot(log, payload, observed):
+    """Reject schedule sources that cannot reconcile complete prior-day history."""
+    schedule = parse_schedule(payload)
+    cutoff = observed.astimezone(ZoneInfo("America/New_York")).date()
+    completed_games(log, schedule, cutoff, observed)
+
+
 def acquire():
     """Fetch team logs first, then a fresh schedule/status snapshot. No offline fallback."""
     from nba_api.stats.endpoints import leaguegamelog, scheduleleaguev2
@@ -199,15 +218,17 @@ def acquire():
             req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Cache-Control": "no-cache"})
             with urlopen(req, timeout=25) as response:
                 payload = json.load(response)
-            parse_schedule(payload)
+            observed = utc_now()
+            validate_snapshot(log, payload, observed)
             return (
                 log,
                 payload,
                 {
                     "started_at": started.isoformat(),
                     "log_observed_at": log_at.isoformat(),
-                    "schedule_observed_at": utc_now().isoformat(),
+                    "schedule_observed_at": observed.isoformat(),
                     "schedule_source": url,
+                    "rejected_schedule_sources": errors,
                 },
             )
         except Exception as exc:
@@ -215,15 +236,17 @@ def acquire():
     try:
         endpoint = scheduleleaguev2.ScheduleLeagueV2(season=SEASON, timeout=45)
         payload = endpoint.get_dict()
-        parse_schedule(payload)
+        observed = utc_now()
+        validate_snapshot(log, payload, observed)
         return (
             log,
             payload,
             {
                 "started_at": started.isoformat(),
                 "log_observed_at": log_at.isoformat(),
-                "schedule_observed_at": utc_now().isoformat(),
+                "schedule_observed_at": observed.isoformat(),
                 "schedule_source": "nba_api.ScheduleLeagueV2",
+                "rejected_schedule_sources": errors,
             },
         )
     except Exception as exc:

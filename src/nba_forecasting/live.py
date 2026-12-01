@@ -14,7 +14,7 @@ import pandas as pd
 
 from . import locked_inputs as locked
 from .backtest import git_state, verify_runtime, write_json
-from .live_data import SEASON, acquire, completed_games, parse_schedule, utc, utc_now
+from .live_data import SEASON, acquire, completed_games, log_game_ids, parse_schedule, utc, utc_now
 from .live_forecast import TIP_BUFFER, evaluate_forecasts, forecast_day
 from .run_metadata import new_run_id
 
@@ -126,12 +126,16 @@ def read_ledger(directory, expected_policy):
             raise ValueError(f"Invalid archive timing: {folder.name}")
         schedule = parse_schedule(locked.read_json(folder / "schedule.json"))
         rows = locked.read_json(folder / "forecasts.json")
+        observed_ids = log_game_ids(
+            pd.read_csv(folder / "team_game_log.csv", dtype={"GAME_ID": str})
+        )
         if len({r["game_id"] for r in rows}) != len(rows):
             raise ValueError("Duplicate forecast game in archive")
         for row in rows:
             g = schedule.get(row["game_id"])
             if (
                 g is None
+                or g.game_id in observed_ids
                 or g.status != 1
                 or g.active is not True
                 or g.neutral is not False
@@ -199,7 +203,15 @@ def live_run(root=ROOT):
         ).astimezone(timezone.utc)
         results = completed_games(log, schedule, cutoff, observed)
         forecasts, excluded, features, replay = forecast_day(
-            schedule, results, state, cutoff, observed, classifier, calibrator, ridge
+            schedule,
+            results,
+            state,
+            cutoff,
+            observed,
+            classifier,
+            calibrator,
+            ridge,
+            observed_log_ids=log_game_ids(log),
         )
         created = utc_now()
         if (

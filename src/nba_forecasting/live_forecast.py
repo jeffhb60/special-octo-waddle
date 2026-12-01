@@ -70,7 +70,9 @@ def team_features(history, prior_date, day):
     return values
 
 
-def forecast_day(schedule, results, state, cutoff, observed, classifier, calibrator, ridge):
+def forecast_day(
+    schedule, results, state, cutoff, observed, classifier, calibrator, ridge, *, observed_log_ids
+):
     policy, ratings, histories, counts, dates, history_count = history_as_of(results, state, cutoff)
     forecasts, excluded, features = [], [], []
     scheduled_teams = set()
@@ -78,7 +80,9 @@ def forecast_day(schedule, results, state, cutoff, observed, classifier, calibra
         if g.day != cutoff:
             continue
         reason = None
-        if g.status != 1:
+        if g.status == 1 and g.game_id in observed_log_ids:
+            reason = "scheduled_game_has_log_rows"
+        elif g.status != 1:
             reason = "not_scheduled"
         elif g.active is not True:
             reason = "inactive_or_unknown_postponement"
