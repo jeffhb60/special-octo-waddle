@@ -1,9 +1,13 @@
 """Verify the approved v0.5.1 run without materializing holdout observations."""
 
+from importlib.metadata import version
 from pathlib import Path
+import subprocess
+import sys
 
 from .artifacts import read_json as read_json
 from .artifacts import sha256 as sha256
+from .feature_engineering import FEATURE_COLUMNS
 
 RUN_ID = "20261130T232747Z-c7c5ad758cea"
 RELEASE_COMMIT = "cf5008de86065fdac7eb6f4876a02a3317d67eee"
@@ -20,6 +24,34 @@ SELECTED = {
         "initial": 1500.0,
     },
 }
+
+
+def git_state(root):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+    if git("status", "--porcelain"):
+        raise ValueError("Commit the reviewed Phase 5 implementation and protocol before scoring")
+    subprocess.run(
+        ["git", "merge-base", "--is-ancestor", RELEASE_COMMIT, "HEAD"], cwd=root, check=True
+    )
+    return git("rev-parse", "HEAD")
+
+
+def verify_runtime(root, run, meta):
+    if sys.version.split()[0] != meta["python"]:
+        raise ValueError("Python version differs from frozen run")
+    for name, expected in meta["dependencies"].items():
+        if version(name) != expected:
+            raise ValueError(f"Dependency version mismatch: {name}")
+    for name in ("models.py", "elo.py", "model_protocol.py", "feature_engineering.py"):
+        rel = Path("src/nba_forecasting") / name
+        if (root / rel).read_text(encoding="utf-8") != (run / "inputs/project" / rel).read_text(
+            encoding="utf-8"
+        ):
+            raise ValueError(f"Released inference/feature implementation changed: {name}")
+    if list(FEATURE_COLUMNS) != meta["feature_order"]:
+        raise ValueError("Feature order changed")
 
 
 def verify_files(run, mapping):

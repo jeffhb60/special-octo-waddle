@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
@@ -24,6 +23,7 @@ from .game_log_validation import (
     normalize_game_log,
     validate_season,
 )
+from .run_metadata import utc_timestamp as utc_now
 from .season_rules import season_rule
 
 LOG = logging.getLogger(__name__)
@@ -44,10 +44,6 @@ STATUS_FIELDS = (
     "elapsed_seconds",
     "error",
 )
-
-
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
 
 
 def fetch_game_log(delay: float, season: str = PILOT_SEASON) -> pd.DataFrame:

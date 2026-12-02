@@ -13,9 +13,10 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from . import locked_inputs as locked
-from .backtest import git_state, verify_runtime, write_json
+from .artifacts import write_json
 from .live_data import SEASON, acquire, completed_games, log_game_ids, parse_schedule, utc, utc_now
 from .live_forecast import TIP_BUFFER, evaluate_forecasts, forecast_day
+from .locked_inputs import git_state, verify_runtime
 from .run_metadata import new_run_id
 
 ROOT = Path(__file__).resolve().parents[2]
