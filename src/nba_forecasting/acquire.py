@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import csv
 from datetime import datetime, timezone
-import hashlib
 import json
 import logging
 from pathlib import Path
@@ -16,6 +15,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 import pandas as pd
 
+from .artifacts import sha256 as sha256
 from .config import ROOT, artifact_paths, load_config
 from .game_log_validation import (
     PILOT_SEASON,
@@ -69,11 +69,6 @@ def fetch_game_log(delay: float, season: str = PILOT_SEASON) -> pd.DataFrame:
         return endpoint.league_game_log.get_data_frame()
     finally:
         hooks.remove(check_status)
-
-
-def sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def validate_parquet_schema(path: Path) -> None:

@@ -15,6 +15,7 @@ import time
 
 from . import acquire, bulk_acquire, feature_engineering as fe
 from . import venue_audit
+from .artifacts import read_json, sha256, write_json
 from .config import ROOT, artifact_paths, load_config
 from .run_metadata import new_run_id
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
@@ -105,14 +106,12 @@ def snapshot_sources(directory: Path, report: dict) -> list[dict]:
 
 def check_sources(directory: Path, sources: list[dict]) -> None:
     for item in sources:
-        if acquire.sha256(directory / item["file"]) != item["sha256"]:
+        if sha256(directory / item["file"]) != item["sha256"]:
             raise ValueError(f"Source changed during build: {item['season']}")
 
 
 def json_write(path: Path, value: dict) -> None:
-    path.write_text(
-        json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    write_json(path, value, ensure_ascii=False)
 
 
 def manifest_path(paths: dict) -> Path:
@@ -281,20 +280,18 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
                 "git": git_metadata(root),
                 "python_version": sys.version.split()[0],
                 "dependencies": dependency_versions(),
-                "config_sha256": acquire.sha256(root / "config/project.toml"),
-                "lock_sha256": acquire.sha256(root / "uv.lock")
-                if (root / "uv.lock").is_file()
-                else None,
+                "config_sha256": sha256(root / "config/project.toml"),
+                "lock_sha256": sha256(root / "uv.lock") if (root / "uv.lock").is_file() else None,
                 "code_sha256": {
-                    p.name: acquire.sha256(p) for p in sorted(Path(__file__).parent.glob("*.py"))
+                    p.name: sha256(p) for p in sorted(Path(__file__).parent.glob("*.py"))
                 },
                 "historical_cutoff": "exclusive GAME_DATE; only strictly earlier dates within same team-season; no tipoff timestamps available",
                 "sources": sources,
                 "diagnostics": diagnostics,
                 "metrics": metrics,
                 "output_sha256": {
-                    "database": acquire.sha256(dbfile),
-                    "features": acquire.sha256(export),
+                    "database": sha256(dbfile),
+                    "features": sha256(export),
                 },
                 "output_bytes": {
                     "database": dbfile.stat().st_size,
@@ -312,7 +309,7 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
                 marker,
                 {
                     "run_id": run_id,
-                    "metadata_sha256": acquire.sha256(run_metadata),
+                    "metadata_sha256": sha256(run_metadata),
                     "output_sha256": metadata["output_sha256"],
                 },
             )
@@ -326,20 +323,20 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
 
 def verify_latest(root: Path = ROOT) -> dict:
     paths = artifact_paths(root)
-    marker = json.loads(manifest_path(paths).read_text(encoding="utf-8"))
+    marker = read_json(manifest_path(paths))
     run_id = marker["run_id"]
     import re
 
     if not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{12}", run_id):
         raise ValueError("Invalid build run ID")
     meta = paths["artifacts"] / "feature_builds" / f"{run_id}.json"
-    if acquire.sha256(meta) != marker["metadata_sha256"]:
+    if sha256(meta) != marker["metadata_sha256"]:
         raise ValueError("Build metadata checksum mismatch")
-    record = json.loads(meta.read_text(encoding="utf-8"))
+    record = read_json(meta)
     if record["run_id"] != run_id or record["output_sha256"] != marker["output_sha256"]:
         raise ValueError("Build manifest mismatch")
     for key in ("database", "features"):
-        if acquire.sha256(paths[key]) != record["output_sha256"][key]:
+        if sha256(paths[key]) != record["output_sha256"][key]:
             raise ValueError(
                 f"{key} checksum mismatch; mixed or corrupted build, rerun offline builder"
             )

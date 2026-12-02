@@ -1,8 +1,9 @@
 """Verify the approved v0.5.1 run without materializing holdout observations."""
 
-import hashlib
-import json
 from pathlib import Path
+
+from .artifacts import read_json as read_json
+from .artifacts import sha256 as sha256
 
 RUN_ID = "20261130T232747Z-c7c5ad758cea"
 RELEASE_COMMIT = "cf5008de86065fdac7eb6f4876a02a3317d67eee"
@@ -19,15 +20,6 @@ SELECTED = {
         "initial": 1500.0,
     },
 }
-
-
-def sha256(path):
-    with Path(path).open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
-
-
-def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def verify_files(run, mapping):

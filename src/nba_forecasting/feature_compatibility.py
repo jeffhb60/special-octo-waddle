@@ -4,8 +4,9 @@ import json
 import sys
 from pathlib import Path
 
-from . import acquire, build_features, feature_engineering as fe
+from . import build_features, feature_engineering as fe
 from . import venue_audit
+from .artifacts import sha256
 from .config import ROOT, artifact_paths, load_config
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
 
@@ -14,6 +15,7 @@ from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_r
 PIPELINE_MODULES = (
     "__init__.py",
     "acquire.py",
+    "artifacts.py",
     "build_features.py",
     "bulk_acquire.py",
     "config.py",
@@ -54,14 +56,12 @@ def verify_training_inputs(root: Path = ROOT) -> dict:
         "export schema",
     )
     require_match(record.get("parameters"), config["features"], "feature parameters")
-    require_match(
-        record.get("config_sha256"), acquire.sha256(root / "config/project.toml"), "config"
-    )
-    require_match(record.get("lock_sha256"), acquire.sha256(root / "uv.lock"), "dependency lock")
+    require_match(record.get("config_sha256"), sha256(root / "config/project.toml"), "config")
+    require_match(record.get("lock_sha256"), sha256(root / "uv.lock"), "dependency lock")
     for name in PIPELINE_MODULES:
         require_match(
             record.get("code_sha256", {}).get(name),
-            acquire.sha256(root / "src/nba_forecasting" / name),
+            sha256(root / "src/nba_forecasting" / name),
             f"pipeline code {name}",
         )
 
@@ -76,7 +76,7 @@ def verify_training_inputs(root: Path = ROOT) -> dict:
         require_match(entry.get("games"), rule.games, f"source games {season}")
         require_match(
             entry.get("sha256"),
-            acquire.sha256(paths["seasons"] / entry["file"]),
+            sha256(paths["seasons"] / entry["file"]),
             f"source {season}",
         )
     # Recheck published bytes after checking source inputs. This is not a reader lock.

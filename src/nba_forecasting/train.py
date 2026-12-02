@@ -12,6 +12,7 @@ import tomllib
 
 from . import acquire, build_features, feature_compatibility, model_protocol as protocol
 from . import venue_audit
+from .artifacts import read_json, sha256, write_json
 from .config import ROOT, artifact_paths, load_config
 from .development import develop, leakage_probe
 from .feature_engineering import EXPORT_COLUMNS, FEATURE_COLUMNS
@@ -21,7 +22,7 @@ from .run_metadata import new_run_id
 def copy_verified(source: Path, destination: Path, expected: str):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, destination)
-    if acquire.sha256(destination) != expected:
+    if sha256(destination) != expected:
         raise ValueError(f"Snapshot checksum mismatch: {source.name}")
 
 
@@ -35,12 +36,12 @@ def snapshot(root, directory, record):
             paths["seasons"] / item["file"], directory / "seasons" / item["file"], item["sha256"]
         )
     marker_path = build_features.manifest_path(paths)
-    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker = read_json(marker_path)
     if marker["run_id"] != record["run_id"] or marker["output_sha256"] != record["output_sha256"]:
         raise ValueError("Build changed during snapshot")
     meta = paths["artifacts"] / "feature_builds" / f"{record['run_id']}.json"
     copy_verified(meta, directory / "feature_build.json", marker["metadata_sha256"])
-    if json.loads((directory / "feature_build.json").read_text(encoding="utf-8")) != record:
+    if read_json(directory / "feature_build.json") != record:
         raise ValueError("Snapshot build record mismatch")
     for rel in (
         "config/project.toml",
@@ -50,7 +51,7 @@ def snapshot(root, directory, record):
         "docs/phase-4.md",
     ):
         source = root / rel
-        copy_verified(source, directory / "project" / rel, acquire.sha256(source))
+        copy_verified(source, directory / "project" / rel, sha256(source))
     if record.get("venue_registry_sha256") is not None:
         copy_verified(
             root / venue_audit.OVERRIDES,
@@ -58,10 +59,10 @@ def snapshot(root, directory, record):
             record["venue_registry_sha256"],
         )
         policy = root / "docs/phase-4a.md"
-        copy_verified(policy, directory / "project/docs/phase-4a.md", acquire.sha256(policy))
+        copy_verified(policy, directory / "project/docs/phase-4a.md", sha256(policy))
     for source in sorted((root / "src/nba_forecasting").glob("*.py")):
         copy_verified(
-            source, directory / "project/src/nba_forecasting" / source.name, acquire.sha256(source)
+            source, directory / "project/src/nba_forecasting" / source.name, sha256(source)
         )
     if feature_compatibility.verify_training_inputs(root) != record:
         raise ValueError("Current build changed during snapshot")
@@ -157,7 +158,7 @@ def train(root: Path = ROOT, *, approve_protocol=False, venue_review_note=""):
         inputs = staged / "inputs"
         snapshot(root, inputs, record)
         input_hashes = {
-            str(p.relative_to(staged).as_posix()): acquire.sha256(p)
+            str(p.relative_to(staged).as_posix()): sha256(p)
             for p in sorted(inputs.rglob("*"))
             if p.is_file()
         }
@@ -171,14 +172,14 @@ def train(root: Path = ROOT, *, approve_protocol=False, venue_review_note=""):
         joblib.dump(frozen["regressor"], staged / "ridge.joblib")
         if frozen["calibrator"] is not None:
             joblib.dump(frozen["calibrator"], staged / "calibrator.joblib")
-        build_features.json_write(staged / "elo_state.json", frozen["elo"])
-        build_features.json_write(staged / "baselines.json", frozen["baselines"])
-        build_features.json_write(staged / "metrics.json", metrics)
+        write_json(staged / "elo_state.json", frozen["elo"], ensure_ascii=False)
+        write_json(staged / "baselines.json", frozen["baselines"], ensure_ascii=False)
+        write_json(staged / "metrics.json", metrics, ensure_ascii=False)
         (staged / "development_report.md").write_text(development_report(metrics), encoding="utf-8")
         for name, digest in input_hashes.items():
-            if acquire.sha256(staged / name) != digest:
+            if sha256(staged / name) != digest:
                 raise ValueError("Frozen input changed during model development")
-        outputs = {p.name: acquire.sha256(p) for p in sorted(staged.iterdir()) if p.is_file()}
+        outputs = {p.name: sha256(p) for p in sorted(staged.iterdir()) if p.is_file()}
         metadata = {
             "run_id": run_id,
             "created_at_utc": acquire.utc_now(),
@@ -217,7 +218,7 @@ def train(root: Path = ROOT, *, approve_protocol=False, venue_review_note=""):
             "output_sha256": outputs,
             "elapsed_seconds": round(time.monotonic() - started, 3),
         }
-        build_features.json_write(staged / "run_metadata.json", metadata)
+        write_json(staged / "run_metadata.json", metadata, ensure_ascii=False)
         # Unique run directory is published only after every check. Never overwrite runs.
         if final.exists():
             raise FileExistsError(final)
