@@ -29,6 +29,30 @@ def probability(rating_a: float, rating_b: float, advantage: float = 0.0) -> flo
     return 1.0 / (1.0 + 10.0 ** ((rating_b - rating_a - advantage) / 400.0))
 
 
+def revert_ratings(ratings, policy: EloPolicy, retention: float):
+    """Return new ratings after the supplied offseason retention factor."""
+    return {
+        team: policy.initial + retention * (rating - policy.initial)
+        for team, rating in ratings.items()
+    }
+
+
+def record_game(ratings, updates, policy: EloPolicy, a, b, a_win, neutral):
+    """Stage an Elo update without changing the prior-date ratings.
+
+    The caller publishes the updates only after the whole date is processed.
+    Historical callers may introduce teams; live callers validate the roster.
+    """
+    if a == b or a in updates or b in updates or a_win not in (0, 1):
+        raise ValueError("Invalid or overlapping Elo game")
+    ra = ratings.get(a, policy.initial)
+    rb = ratings.get(b, policy.initial)
+    p = probability(ra, rb, 0.0 if neutral else policy.home_advantage)
+    change = policy.k * (a_win - p)
+    updates[a], updates[b] = ra + change, rb - change
+    return p
+
+
 def replay(games: pd.DataFrame, policy: EloPolicy, start: int):
     """Use all played games in development, including warmup and neutral games.
 
@@ -55,24 +79,13 @@ def replay(games: pd.DataFrame, policy: EloPolicy, start: int):
         if last_season is not None and season != last_season:
             if season <= last_season:
                 raise ValueError("Nonchronological Elo season")
-            retention = policy.retention ** (season - last_season)
-            ratings = {
-                team: policy.initial + retention * (rating - policy.initial)
-                for team, rating in ratings.items()
-            }
+            ratings = revert_ratings(ratings, policy, policy.retention ** (season - last_season))
         last_season = season
         updates = {}
         for game in batch:
-            a, b = game.team_a, game.team_b
-            if a == b or a in updates or b in updates or game.a_win not in (0, 1):
-                raise ValueError("Invalid or overlapping Elo game")
-            ra = ratings.get(a, policy.initial)
-            rb = ratings.get(b, policy.initial)
-            p = probability(ra, rb, 0.0 if game.known_neutral else policy.home_advantage)
-            predictions[game.game_id] = p
-            change = policy.k * (game.a_win - p)
-            updates[a] = ra + change
-            updates[b] = rb - change
+            predictions[game.game_id] = record_game(
+                ratings, updates, policy, game.team_a, game.team_b, game.a_win, game.known_neutral
+            )
         ratings.update(updates)
         last_day = day
     return pd.Series(predictions, name="elo_probability", dtype=float), ratings, last_day
