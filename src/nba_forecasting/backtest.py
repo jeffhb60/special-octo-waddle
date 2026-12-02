@@ -4,11 +4,9 @@ import argparse
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
-from importlib.metadata import version
 
 import numpy as np
 import pandas as pd
@@ -18,38 +16,11 @@ from . import models
 from .artifacts import write_json as write_json
 from .evaluation import evaluate
 from .feature_engineering import EXPORT_COLUMNS, FEATURE_COLUMNS
+from .locked_inputs import git_state, verify_runtime
 from .predict import continue_elo, frozen_predictions
 
 ROOT = Path(__file__).resolve().parents[2]
 SEASONS = ("22024", "22025")
-
-
-def git_state(root):
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
-
-    if git("status", "--porcelain"):
-        raise ValueError("Commit the reviewed Phase 5 implementation and protocol before scoring")
-    subprocess.run(
-        ["git", "merge-base", "--is-ancestor", locked.RELEASE_COMMIT, "HEAD"], cwd=root, check=True
-    )
-    return git("rev-parse", "HEAD")
-
-
-def verify_runtime(root, run, meta):
-    if sys.version.split()[0] != meta["python"]:
-        raise ValueError("Python version differs from frozen run")
-    for name, expected in meta["dependencies"].items():
-        if version(name) != expected:
-            raise ValueError(f"Dependency version mismatch: {name}")
-    for name in ("models.py", "elo.py", "model_protocol.py", "feature_engineering.py"):
-        rel = Path("src/nba_forecasting") / name
-        if (root / rel).read_text(encoding="utf-8") != (run / "inputs/project" / rel).read_text(
-            encoding="utf-8"
-        ):
-            raise ValueError(f"Released inference/feature implementation changed: {name}")
-    if list(FEATURE_COLUMNS) != meta["feature_order"]:
-        raise ValueError("Feature order changed")
 
 
 def load_holdout(run):

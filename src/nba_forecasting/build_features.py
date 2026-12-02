@@ -3,21 +3,20 @@
 from __future__ import annotations
 import argparse
 from contextlib import contextmanager
-from importlib.metadata import version, PackageNotFoundError
 import json
 import logging
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import time
 
-from . import acquire, bulk_acquire, feature_engineering as fe
+from . import bulk_acquire, feature_engineering as fe
 from . import venue_audit
-from .artifacts import read_json, sha256, write_json
+from .artifacts import sha256, write_json
 from .config import ROOT, artifact_paths, load_config
-from .run_metadata import new_run_id
+from .feature_compatibility import manifest_path, verify_latest
+from .run_metadata import dependency_versions, git_metadata, new_run_id, utc_timestamp
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
 
 LOG = logging.getLogger(__name__)
@@ -112,36 +111,6 @@ def check_sources(directory: Path, sources: list[dict]) -> None:
 
 def json_write(path: Path, value: dict) -> None:
     write_json(path, value, ensure_ascii=False)
-
-
-def manifest_path(paths: dict) -> Path:
-    return paths["features"].with_suffix(".manifest.json")
-
-
-def git_metadata(root: Path) -> dict:
-    def git(*args):
-        try:
-            return subprocess.check_output(
-                ["git", *args], cwd=root, stderr=subprocess.DEVNULL, text=True, timeout=5
-            ).strip()
-        except (OSError, subprocess.SubprocessError):
-            return None
-
-    status = git("status", "--porcelain")
-    return {
-        "commit": git("rev-parse", "HEAD"),
-        "working_tree_dirty": None if status is None else bool(status),
-    }
-
-
-def dependency_versions() -> dict:
-    result = {}
-    for name in ("duckdb", "pandas", "pyarrow", "nba_api", "numpy", "scikit-learn", "joblib"):
-        try:
-            result[name] = version(name)
-        except PackageNotFoundError:
-            result[name] = None
-    return result
 
 
 @contextmanager
@@ -270,7 +239,7 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
             metadata = {
                 "venue_registry_sha256": venue_hash,
                 "run_id": run_id,
-                "created_at_utc": acquire.utc_now(),
+                "created_at_utc": utc_timestamp(),
                 "schema_version": str(config["project"]["schema_version"]),
                 "feature_version": "1",
                 "feature_order": list(fe.FEATURE_COLUMNS),
@@ -319,28 +288,6 @@ def build(root: Path = ROOT, *, review_note: str | None = None) -> dict:
             export.replace(target_features)
             marker.replace(latest)
     return verify_latest(root)
-
-
-def verify_latest(root: Path = ROOT) -> dict:
-    paths = artifact_paths(root)
-    marker = read_json(manifest_path(paths))
-    run_id = marker["run_id"]
-    import re
-
-    if not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{12}", run_id):
-        raise ValueError("Invalid build run ID")
-    meta = paths["artifacts"] / "feature_builds" / f"{run_id}.json"
-    if sha256(meta) != marker["metadata_sha256"]:
-        raise ValueError("Build metadata checksum mismatch")
-    record = read_json(meta)
-    if record["run_id"] != run_id or record["output_sha256"] != marker["output_sha256"]:
-        raise ValueError("Build manifest mismatch")
-    for key in ("database", "features"):
-        if sha256(paths[key]) != record["output_sha256"][key]:
-            raise ValueError(
-                f"{key} checksum mismatch; mixed or corrupted build, rerun offline builder"
-            )
-    return record
 
 
 def main() -> int:

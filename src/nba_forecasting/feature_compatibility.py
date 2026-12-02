@@ -4,9 +4,9 @@ import json
 import sys
 from pathlib import Path
 
-from . import build_features, feature_engineering as fe
+from . import feature_engineering as fe
 from . import venue_audit
-from .artifacts import sha256
+from .artifacts import read_json, sha256
 from .config import ROOT, artifact_paths, load_config
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
 
@@ -19,12 +19,39 @@ PIPELINE_MODULES = (
     "build_features.py",
     "bulk_acquire.py",
     "config.py",
+    "feature_compatibility.py",
     "feature_engineering.py",
     "game_log_validation.py",
     "run_metadata.py",
     "season_rules.py",
     "venue_audit.py",
 )
+
+
+def manifest_path(paths: dict) -> Path:
+    return paths["features"].with_suffix(".manifest.json")
+
+
+def verify_latest(root: Path = ROOT) -> dict:
+    paths = artifact_paths(root)
+    marker = read_json(manifest_path(paths))
+    run_id = marker["run_id"]
+    import re
+
+    if not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{12}", run_id):
+        raise ValueError("Invalid build run ID")
+    meta = paths["artifacts"] / "feature_builds" / f"{run_id}.json"
+    if sha256(meta) != marker["metadata_sha256"]:
+        raise ValueError("Build metadata checksum mismatch")
+    record = read_json(meta)
+    if record["run_id"] != run_id or record["output_sha256"] != marker["output_sha256"]:
+        raise ValueError("Build manifest mismatch")
+    for key in ("database", "features"):
+        if sha256(paths[key]) != record["output_sha256"][key]:
+            raise ValueError(
+                f"{key} checksum mismatch; mixed or corrupted build, rerun offline builder"
+            )
+    return record
 
 
 def require_match(actual, expected, name: str) -> None:
@@ -38,7 +65,7 @@ def verify_training_inputs(root: Path = ROOT) -> dict:
     Call before loading features. Do not run acquisition/build concurrently;
     freeze exact artifact bytes separately for a modeling run.
     """
-    record = build_features.verify_latest(root)
+    record = verify_latest(root)
     require_match(
         record.get("venue_registry_sha256"), venue_audit.registry_hash(root), "venue registry"
     )
@@ -80,7 +107,7 @@ def verify_training_inputs(root: Path = ROOT) -> dict:
             f"source {season}",
         )
     # Recheck published bytes after checking source inputs. This is not a reader lock.
-    require_match(build_features.verify_latest(root), record, "published build identity")
+    require_match(verify_latest(root), record, "published build identity")
     return record
 
 

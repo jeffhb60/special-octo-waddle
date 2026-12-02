@@ -10,13 +10,13 @@ import tempfile
 import time
 import tomllib
 
-from . import acquire, build_features, feature_compatibility, model_protocol as protocol
+from . import feature_compatibility, model_protocol as protocol
 from . import venue_audit
 from .artifacts import read_json, sha256, write_json
 from .config import ROOT, artifact_paths, load_config
 from .development import develop, leakage_probe
 from .feature_engineering import EXPORT_COLUMNS, FEATURE_COLUMNS
-from .run_metadata import new_run_id
+from .run_metadata import dependency_versions, git_metadata, new_run_id, utc_timestamp
 
 
 def copy_verified(source: Path, destination: Path, expected: str):
@@ -35,7 +35,7 @@ def snapshot(root, directory, record):
         copy_verified(
             paths["seasons"] / item["file"], directory / "seasons" / item["file"], item["sha256"]
         )
-    marker_path = build_features.manifest_path(paths)
+    marker_path = feature_compatibility.manifest_path(paths)
     marker = read_json(marker_path)
     if marker["run_id"] != record["run_id"] or marker["output_sha256"] != record["output_sha256"]:
         raise ValueError("Build changed during snapshot")
@@ -182,7 +182,7 @@ def train(root: Path = ROOT, *, approve_protocol=False, venue_review_note=""):
         outputs = {p.name: sha256(p) for p in sorted(staged.iterdir()) if p.is_file()}
         metadata = {
             "run_id": run_id,
-            "created_at_utc": acquire.utc_now(),
+            "created_at_utc": utc_timestamp(),
             "protocol_version": protocol.PROTOCOL_VERSION,
             "model_contract_version": "1",
             "package_version": tomllib.loads(
@@ -193,9 +193,9 @@ def train(root: Path = ROOT, *, approve_protocol=False, venue_review_note=""):
             "feature_version": record["feature_version"],
             "feature_order": list(FEATURE_COLUMNS),
             "seed": seed,
-            "git": build_features.git_metadata(root),
+            "git": git_metadata(root),
             "python": sys.version.split()[0],
-            "dependencies": build_features.dependency_versions(),
+            "dependencies": dependency_versions(),
             "folds": [asdict(f) for f in protocol.FOLDS],
             "final_fit": asdict(protocol.FINAL_FIT),
             "holdout_years": list(protocol.HOLDOUT_YEARS),
