@@ -1,7 +1,4 @@
-"""Phase 5 closeout: synthetic publication and failure-path regressions.
-
-Never read the maintainer's actual model runs or held-out outcomes.
-"""
+"""Backtest publication and failure isolation."""
 
 from pathlib import Path
 

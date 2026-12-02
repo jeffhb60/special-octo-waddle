@@ -1,12 +1,10 @@
+"""Game log validation."""
+
 from datetime import date
 
 import pytest
 
-from nba_forecasting.game_log_validation import (
-    ValidationError,
-    normalize_game_log,
-    validate_pilot,
-)
+from nba_forecasting.game_log_validation import ValidationError, normalize_game_log, validate_pilot
 
 
 def test_valid_pilot(pilot_raw):

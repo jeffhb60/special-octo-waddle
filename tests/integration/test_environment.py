@@ -1,4 +1,4 @@
-"""The Phase 0 gate: all required libraries and a local Parquet/DuckDB round trip."""
+"""Dependency and typed Parquet/DuckDB smoke checks."""
 
 from pathlib import Path
 import importlib
@@ -23,7 +23,7 @@ def test_parquet_duckdb_round_trip(tmp_path):
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    fixture = Path(__file__).parent / "fixtures" / "team_games.csv"
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "team_games.csv"
     frame = pd.read_csv(fixture, dtype={"GAME_ID": "string", "TEAM_ID": "string"})
     frame["GAME_DATE"] = pd.to_datetime(frame["GAME_DATE"]).dt.date
     raw, exported = tmp_path / "input.parquet", tmp_path / "export.parquet"

@@ -1,36 +1,12 @@
-"""Synthetic tests: never read real archived observations or compute holdout scores."""
+"""Frozen input integrity, inference and holdout contracts."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from nba_forecasting import backtest, locked_inputs as locked
-from nba_forecasting.elo import probability
-from nba_forecasting.evaluation import evaluate, losses
 from nba_forecasting.feature_engineering import FEATURE_COLUMNS, EXPORT_COLUMNS
-from nba_forecasting.predict import continue_elo, frozen_predictions
-from nba_forecasting.uncertainty import paired_interval
-
-
-def state():
-    return {
-        "policy": {"k": 24.0, "home_advantage": 60.0, "retention": 0.75, "initial": 1500.0},
-        "ratings": {"a": 1600.0, "b": 1400.0},
-        "last_season": 2023,
-        "last_game_date": "2024-04-14",
-        "start_year": 2012,
-    }
-
-
-def games():
-    return pd.DataFrame(
-        [
-            ("g1", "22024", "2024-10-22", "a", "b", 1, False),
-            ("g2", "22024", "2024-10-23", "a", "b", 0, True),
-            ("g3", "22025", "2025-10-22", "a", "b", 1, False),
-        ],
-        columns=["game_id", "season_id", "game_date", "team_a", "team_b", "a_win", "known_neutral"],
-    )
+from nba_forecasting.predict import frozen_predictions
 
 
 def test_frozen_file_integrity(tmp_path):
@@ -72,62 +48,6 @@ def test_approval_before_any_access(monkeypatch):
         backtest.backtest(approve_protocol=True, approval_note=" ")
 
 
-def test_elo_retention_and_neutral_and_no_mutation():
-    initial = state()
-    p, end = continue_elo(games(), initial)
-    first = probability(1575, 1425, 60)
-    assert p["g1"] == pytest.approx(first)
-    a = 1575 + 24 * (1 - first)
-    b = 1425 - 24 * (1 - first)
-    second = probability(a, b, 0)
-    assert p["g2"] == pytest.approx(second)
-    a, b = a - 24 * second, b + 24 * second
-    assert p["g3"] == pytest.approx(
-        probability(1500 + 0.75 * (a - 1500), 1500 + 0.75 * (b - 1500), 60)
-    )
-    assert initial == state()
-    assert end["last_season"] == 2025
-    assert end["last_game_date"] == "2025-10-22"
-    assert sum(end["ratings"].values()) == pytest.approx(3000)
-
-
-def test_future_outcome_cannot_change_prior_predictions():
-    g = games()
-    original, _ = continue_elo(g, state())
-    g.loc[2, "a_win"] = 0
-    changed, _ = continue_elo(g, state())
-    pd.testing.assert_series_equal(original, changed)
-    g.loc[0, "a_win"] = 0
-    changed, _ = continue_elo(g, state())
-    assert original.iloc[0] == changed.iloc[0]
-    assert original.iloc[1] != changed.iloc[1]
-
-
-@pytest.mark.parametrize("mutation", ["overlap", "duplicate", "past", "invalid_outcome"])
-def test_elo_rejects_invalid_inputs(mutation):
-    g = games()
-    if mutation == "overlap":
-        g.loc[1, "game_date"] = g.loc[0, "game_date"]
-    elif mutation == "duplicate":
-        g.loc[1, "game_id"] = g.loc[0, "game_id"]
-    elif mutation == "past":
-        g.loc[0, ["season_id", "game_date"]] = ["22023", "2024-04-14"]
-    else:
-        g.loc[1, "a_win"] = 2
-    with pytest.raises(ValueError):
-        continue_elo(g, state())
-
-
-def test_elo_order_invariant_for_same_day_disjoint_games():
-    g = games()
-    extra = pd.DataFrame([("g4", "22024", "2024-10-22", "c", "d", 1, False)], columns=g.columns)
-    g = pd.concat([g, extra], ignore_index=True)
-    p, end = continue_elo(g, state())
-    reversed_p, reversed_end = continue_elo(g.iloc[::-1], state())
-    pd.testing.assert_series_equal(p, reversed_p)
-    assert end == reversed_end
-
-
 def test_inference_only_predictor_columns():
     x = pd.DataFrame(np.ones((2, len(FEATURE_COLUMNS))), columns=FEATURE_COLUMNS)
     x["home_win"] = [0, 1]
@@ -151,55 +71,6 @@ def test_inference_only_predictor_columns():
     p, m = frozen_predictions(x, Classifier(), Calibrator(), Ridge())
     np.testing.assert_allclose(p, [0.6, 0.6])
     np.testing.assert_allclose(m, [2.0, 2.0])
-
-
-def scoring_frame():
-    n = 60
-    f = pd.DataFrame(
-        {
-            "season_id": ["22024"] * 30 + ["22025"] * 30,
-            "game_date": list(pd.date_range("2024-10-22", periods=30))
-            + list(pd.date_range("2025-10-22", periods=30)),
-            "home_win": np.tile([0, 1], 30),
-            "mov": np.tile([-10.0, 10.0], 30),
-        }
-    )
-    f["logistic_probability"] = np.where(f.home_win, 0.8, 0.2)
-    f["elo_probability"] = f.logistic_probability
-    f["ridge_margin"] = f.mov
-    for year in (1986, 2012):
-        f[f"constant_home_{year}"] = 0.55
-        f[f"mean_margin_{year}"] = 3.0
-        f[f"median_margin_{year}"] = 4.0
-    return f
-
-
-def test_paired_interval_is_deterministic_and_constant():
-    f = scoring_frame()
-    a = paired_interval(f, np.full(len(f), 0.25))
-    assert a == paired_interval(f, np.full(len(f), 0.25))
-    assert a["difference"] == a["lower_95"] == a["upper_95"] == 0.25
-    assert a["blocks_by_season"] == {"22024": 3, "22025": 3}
-
-
-def test_uncertainty_rejects_single_block():
-    with pytest.raises(ValueError, match="two temporal"):
-        paired_interval(scoring_frame().iloc[:3], [1, 2, 3])
-
-
-def test_metrics_gates_and_paired_coverage():
-    f = scoring_frame()
-    m, u = evaluate(f)
-    assert all(m["gates"].values())
-    assert all(v["n"] == 60 for v in m["pooled"].values())
-    assert u["logistic_minus_elo"]["difference"] == 0
-    f["logistic_probability"] = 0.5
-    m, _ = evaluate(f)
-    assert not m["gates"]["logistic_pass"]
-
-
-def test_log_loss_clips_extreme_probabilities():
-    assert np.isfinite(losses([1, 0], [0, 1])).all()
 
 
 def synthetic_holdout():

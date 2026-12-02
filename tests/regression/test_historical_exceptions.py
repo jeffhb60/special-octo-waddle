@@ -1,12 +1,11 @@
-"""Regression tests for observed historical source anomalies; no network required."""
+"""Reviewed historical source exceptions and provenance."""
 
 from dataclasses import replace
 
 import pandas as pd
 import pytest
 
-from nba_forecasting import game_log_validation as validation
-from nba_forecasting import acquire
+from nba_forecasting import game_log_validation as validation, acquire
 from nba_forecasting.season_rules import season_rule
 
 

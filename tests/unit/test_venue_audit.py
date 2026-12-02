@@ -1,4 +1,4 @@
-"""Venue tests use metadata only; no final outcomes or network."""
+"""Venue evidence and exact reconciliation."""
 
 from pathlib import Path
 
@@ -6,8 +6,13 @@ import pytest
 
 from nba_forecasting import venue_audit as va
 
+
 A, B, C = "1610612756", "1610612762", "1610612745"
+
+
 G1, G2 = "0029000001", "0029000002"
+
+
 GAMES = [(G1, "21990", "1990-11-02", A, B), (G2, "21990", "1990-11-03", B, A)]
 
 
@@ -109,7 +114,7 @@ def test_outcome_columns_forbidden(tmp_path):
 
 
 def test_seed_inventory():
-    p = Path(__file__).resolve().parents[1] / va.EVIDENCE
+    p = Path(__file__).resolve().parents[2] / va.EVIDENCE
     rows = va.read_evidence(p)
     assert rows
 

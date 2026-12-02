@@ -1,11 +1,15 @@
-"""Synthetic integrity records; no actual NBA data or dependency-backed SQL needed."""
+"""Feature artifact compatibility and provenance."""
 
 import shutil
 
 import pytest
 
-from nba_forecasting import acquire, build_features as bf, feature_compatibility as fc
-from nba_forecasting import feature_engineering as fe
+from nba_forecasting import (
+    acquire,
+    build_features as bf,
+    feature_compatibility as fc,
+    feature_engineering as fe,
+)
 from nba_forecasting.config import ROOT, artifact_paths, load_config
 from nba_forecasting.run_metadata import new_run_id
 from nba_forecasting.season_rules import (
