@@ -7,8 +7,8 @@ from math import isfinite
 
 import pandas as pd
 
-from . import models
 from .elo import EloPolicy, probability, record_game, revert_ratings
+from .evaluation import summarize_predictions
 from .feature_engineering import FEATURE_COLUMNS, MIN_PRIOR, REST_CAP, WINDOWS
 from .predict import frozen_predictions
 
@@ -184,28 +184,27 @@ def evaluate_forecasts(records, results, baselines, schedule=None):
         if not rows:
             return {"n": 0, "metrics": {}}
         y = [r["home_win"] for r in rows]
-        out = {
-            "elo": models.classification_metrics(y, [r["elo_probability"] for r in rows]),
-            "always_home": {"n": len(y), "accuracy": sum(y) / len(y)},
-            "constant_modern": models.classification_metrics(
-                y, [baselines["2012"]["home_rate"]] * len(y)
-            ),
+        probabilities = {
+            "elo": [r["elo_probability"] for r in rows],
+            "constant_modern": [baselines["2012"]["home_rate"]] * len(y),
         }
+        mov, margins = [], {}
         if include_all:
-            mov = [r["mov"] for r in rows]
-            out.update(
-                logistic=models.classification_metrics(
-                    y, [r["logistic_probability"] for r in rows]
-                ),
-                constant_full=models.classification_metrics(
-                    y, [baselines["1986"]["home_rate"]] * len(y)
-                ),
-                ridge=models.margin_metrics(mov, [r["ridge_margin"] for r in rows]),
-                median_modern=models.margin_metrics(
-                    mov, [baselines["2012"]["median_margin"]] * len(y)
-                ),
+            probabilities.update(
+                logistic=[r["logistic_probability"] for r in rows],
+                constant_full=[baselines["1986"]["home_rate"]] * len(y),
             )
-        return {"n": len(rows), "metrics": out}
+            mov = [r["mov"] for r in rows]
+            margins = {
+                "ridge": [r["ridge_margin"] for r in rows],
+                "median_modern": [baselines["2012"]["median_margin"]] * len(y),
+            }
+        scores = summarize_predictions(y, probabilities, mov, margins)
+        # Retain the original live report's metric key order.
+        return {
+            "n": len(y),
+            "metrics": {"elo": scores["elo"], "always_home": scores["always_home"], **scores},
+        }
 
     return {
         "elo_coverage": summary(scored, False),
