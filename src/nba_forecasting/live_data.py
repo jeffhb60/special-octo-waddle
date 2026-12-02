@@ -213,29 +213,8 @@ def acquire():
     ).get_data_frames()[0]
     log_at = utc_now()
     errors = []
-    for url in SCHEDULE_URLS:
-        try:
-            req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Cache-Control": "no-cache"})
-            with urlopen(req, timeout=25) as response:
-                payload = json.load(response)
-            observed = utc_now()
-            validate_snapshot(log, payload, observed)
-            return (
-                log,
-                payload,
-                {
-                    "started_at": started.isoformat(),
-                    "log_observed_at": log_at.isoformat(),
-                    "schedule_observed_at": observed.isoformat(),
-                    "schedule_source": url,
-                    "rejected_schedule_sources": errors,
-                },
-            )
-        except Exception as exc:
-            errors.append(f"{url}: {type(exc).__name__}: {exc}")
-    try:
-        endpoint = scheduleleaguev2.ScheduleLeagueV2(season=SEASON, timeout=45)
-        payload = endpoint.get_dict()
+
+    def accept(payload, source):
         observed = utc_now()
         validate_snapshot(log, payload, observed)
         return (
@@ -245,10 +224,22 @@ def acquire():
                 "started_at": started.isoformat(),
                 "log_observed_at": log_at.isoformat(),
                 "schedule_observed_at": observed.isoformat(),
-                "schedule_source": "nba_api.ScheduleLeagueV2",
+                "schedule_source": source,
                 "rejected_schedule_sources": errors,
             },
         )
+
+    for url in SCHEDULE_URLS:
+        try:
+            req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Cache-Control": "no-cache"})
+            with urlopen(req, timeout=25) as response:
+                payload = json.load(response)
+            return accept(payload, url)
+        except Exception as exc:
+            errors.append(f"{url}: {type(exc).__name__}: {exc}")
+    try:
+        endpoint = scheduleleaguev2.ScheduleLeagueV2(season=SEASON, timeout=45)
+        return accept(endpoint.get_dict(), "nba_api.ScheduleLeagueV2")
     except Exception as exc:
         errors.append(f"ScheduleLeagueV2: {type(exc).__name__}: {exc}")
         raise ValueError("No validated schedule source: " + "; ".join(errors)) from exc

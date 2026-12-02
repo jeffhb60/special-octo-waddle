@@ -11,6 +11,7 @@ import sys
 import time
 
 from . import acquire
+from .artifacts import publish_acquisition_report, read_json
 from .config import ROOT, artifact_paths
 from .season_rules import FIRST_YEAR, LAST_COMPLETE_YEAR, season_label, season_range, season_rule
 
@@ -92,7 +93,7 @@ def coverage(root: Path, seasons: list[str], required: list[str]) -> dict:
         latest = directory / f"{season}.validation.json"
         if latest.exists():
             try:
-                report = json.loads(latest.read_text(encoding="utf-8"))
+                report = read_json(latest)
                 entry["last_attempt_status"] = report.get("status")
                 if report.get("error"):
                     entry["last_attempt_error"] = report["error"]
@@ -144,13 +145,7 @@ def coverage(root: Path, seasons: list[str], required: list[str]) -> dict:
 def save_coverage(root: Path, report: dict) -> None:
     directory = artifact_paths(root)["seasons"]
     directory.mkdir(parents=True, exist_ok=True)
-    target = directory / "coverage.json"
-    temp = target.with_suffix(".json.tmp")
-    try:
-        temp.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        temp.replace(target)
-    finally:
-        temp.unlink(missing_ok=True)
+    publish_acquisition_report(directory / "coverage.json", report)
 
 
 def collect(
