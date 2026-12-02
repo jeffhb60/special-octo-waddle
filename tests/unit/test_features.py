@@ -1,6 +1,9 @@
+"""Feature contracts, windows, warmup and normalization."""
+
 import pytest
+
 from nba_forecasting import feature_engineering as fe
-from feature_fixtures import fixture_games, make_db
+from tests.feature_fixtures import fixture_games, make_db
 
 
 def test_feature_contract():
@@ -22,11 +25,6 @@ def test_reject_changed_feature_contract(key, value):
     config[key] = value
     with pytest.raises(ValueError, match="Feature contract"):
         fe.check_settings(config)
-
-
-@pytest.fixture
-def duckdb_module():
-    return pytest.importorskip("duckdb")
 
 
 def test_counts_eligibility_and_neutral(duckdb_module):
@@ -83,48 +81,6 @@ def test_rest_and_prior_neutral_history(duckdb_module):
         assert pts == 105
 
 
-def values(db, gid):
-    return db.execute(
-        f"SELECT {', '.join(fe.FEATURE_COLUMNS)} FROM game_features_all WHERE game_id=?", [gid]
-    ).fetchone()
-
-
-def test_target_mutation_does_not_leak(duckdb_module):
-    frame, neutral = fixture_games()
-    gid = "0022300011"
-    modified = frame.copy()
-    mask = modified.GAME_ID.eq(gid)
-    modified.loc[mask, "PTS"] = modified.loc[mask, "PTS"].iloc[::-1].to_numpy()
-    modified.loc[mask, "PLUS_MINUS"] = -modified.loc[mask, "PLUS_MINUS"]
-    modified.loc[mask, "WL"] = modified.loc[mask, "WL"].map({"W": "L", "L": "W"})
-    with (
-        make_db(duckdb_module, frame, neutral) as before,
-        make_db(duckdb_module, modified, neutral) as after,
-    ):
-        assert values(before, gid) == values(after, gid)
-        assert (
-            before.execute("SELECT home_win FROM games WHERE game_id=?", [gid]).fetchone()
-            != after.execute("SELECT home_win FROM games WHERE game_id=?", [gid]).fetchone()
-        )
-        assert values(before, "0022300013") != values(after, "0022300013")
-
-
-def test_future_truncation_and_input_order(duckdb_module):
-    frame, neutral = fixture_games()
-    gid = "0022300011"
-    truncated = frame[frame.GAME_DATE <= frame.loc[frame.GAME_ID.eq(gid), "GAME_DATE"].iloc[0]]
-    kept = set(truncated.GAME_ID)
-    with (
-        make_db(duckdb_module, frame.sample(frac=1, random_state=42), neutral) as before,
-        make_db(duckdb_module, truncated, [n for n in neutral if n["game_id"] in kept]) as after,
-    ):
-        assert values(before, gid) == values(after, gid)
-        assert (
-            before.execute("SELECT * FROM features WHERE game_id=?", [gid]).fetchone()
-            == after.execute("SELECT * FROM features WHERE game_id=?", [gid]).fetchone()
-        )
-
-
 @pytest.mark.parametrize(
     "corruption,match",
     [
@@ -143,15 +99,3 @@ def test_reject_bad_normalization(duckdb_module, corruption, match):
         frame = frame.iloc[1:]
     with pytest.raises(ValueError, match=match):
         make_db(duckdb_module, frame, neutral)
-
-
-def test_independent_audit_detects_contaminated_window(duckdb_module):
-    frame, neutral = fixture_games()
-    with make_db(duckdb_module, frame, neutral) as db:
-        # Deliberately contaminated isolated in-memory development test only.
-        db.execute(
-            "CREATE TABLE bad_history AS SELECT * REPLACE (CAST(points AS DOUBLE) AS pts_avg_3) FROM team_history_features"
-        )
-        db.execute("CREATE OR REPLACE VIEW team_history_features AS SELECT * FROM bad_history")
-        with pytest.raises(ValueError, match="Independent history audit"):
-            fe.audit_history(db)

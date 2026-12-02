@@ -1,7 +1,10 @@
-import pytest
+"""Season inventory and validation rules."""
+
 import pandas as pd
-from nba_forecasting.season_rules import season_rule, season_range
+import pytest
+
 from nba_forecasting.game_log_validation import normalize_game_log, validate_season, ValidationError
+from nba_forecasting.season_rules import season_rule, season_range
 
 
 @pytest.mark.parametrize(

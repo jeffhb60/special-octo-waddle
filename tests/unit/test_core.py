@@ -1,4 +1,9 @@
+"""Configuration, artifact paths and run identifiers."""
+
+import re
+
 from nba_forecasting.config import ROOT, artifact_paths, load_config
+from nba_forecasting.run_metadata import new_run_id
 
 
 def test_config():
@@ -15,3 +20,9 @@ def test_artifact_paths():
     assert paths["predictions"].suffix == ".parquet"
     assert paths["artifacts"].is_dir()
     assert all(p.is_relative_to(ROOT) for p in paths.values())
+
+
+def test_run_id():
+    first, second = new_run_id(), new_run_id()
+    assert re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{12}", first)
+    assert first != second

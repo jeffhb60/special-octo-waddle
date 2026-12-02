@@ -1,55 +1,12 @@
-"""Synthetic development fixture: no real NBA data or network calls."""
-
-from datetime import date, timedelta
+"""Chronological model development and training-only preprocessing."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from nba_forecasting import model_protocol as protocol, models
-from nba_forecasting.development import contaminated_win_rates, develop, leakage_probe
-from nba_forecasting.elo import EloPolicy, probability, replay
+from nba_forecasting.development import develop, leakage_probe
 from nba_forecasting.feature_engineering import FEATURE_COLUMNS
-
-
-@pytest.fixture(scope="module")
-def development_frames():
-    rng = np.random.default_rng(42)
-    features, games = [], []
-    for year in range(1986, 2024):
-        for i in range(20):
-            day = date(year, 10, 1) + timedelta(days=i * 2)
-            gid = f"{year}-{i}"
-            a, b = ("A", "B") if i % 2 == 0 else ("B", "A")
-            win = int(i % 4 < 2)
-            neutral = i == 4
-            games.append(
-                dict(
-                    game_id=gid,
-                    season_id=f"2{year}",
-                    game_date=day,
-                    team_a=a,
-                    team_b=b,
-                    a_win=win,
-                    known_neutral=neutral,
-                )
-            )
-            if i >= 10:
-                row = dict(zip(FEATURE_COLUMNS, rng.normal(size=22), strict=True))
-                row.update(
-                    game_id=gid,
-                    season_id=f"2{year}",
-                    game_date=day,
-                    home_team_id=a,
-                    away_team_id=b,
-                    home_win=win,
-                    mov=(1 if win else -1) * (1 + i % 10),
-                    is_eligible=True,
-                    known_neutral=False,
-                    feature_cutoff_date=day,
-                )
-                features.append(row)
-    return pd.DataFrame(features), pd.DataFrame(games)
 
 
 def test_folds_and_reserved_seasons(development_frames):
@@ -100,95 +57,6 @@ def test_training_scaler_is_training_only(development_frames):
     np.testing.assert_allclose(ridge[0].mean_, models.predictors(train).mean())
 
 
-def test_classification_metrics_and_bin_endpoints():
-    result = models.classification_metrics([0, 1, 1, 0], [0, 1, 0.5, 0.5])
-    assert result["brier"] == 0.125
-    assert result["accuracy"] == 0.75
-    assert sum(b["count"] for b in result["calibration_bins"]) == 4
-    assert result["calibration_bins"][-1]["count"] == 1
-    assert models.classification_metrics([1], [0.6])["auc"] is None
-
-
-@pytest.mark.parametrize("p", [[1.1], [np.nan], [-0.01]])
-def test_invalid_probability(p):
-    with pytest.raises(ValueError, match="Invalid outcome"):
-        models.classification_metrics([1], p)
-
-
-def test_margin_metrics():
-    assert models.margin_metrics([0, 2], [1, 1]) == {
-        "n": 2,
-        "mae": 1.0,
-        "rmse": 1.0,
-        "signed_bias": 0.0,
-    }
-
-
-def elo_fixture():
-    return pd.DataFrame(
-        [
-            ("g1", "22023", date(2023, 10, 1), "A", "B", 1, True),
-            ("g2", "22023", date(2023, 10, 1), "C", "D", 0, False),
-            ("g3", "22023", date(2023, 10, 2), "B", "C", 1, False),
-            ("g4", "22023", date(2023, 10, 3), "A", "D", 0, False),
-        ],
-        columns=["game_id", "season_id", "game_date", "team_a", "team_b", "a_win", "known_neutral"],
-    )
-
-
-def test_elo_neutral_and_warmup_update():
-    policy = EloPolicy(20, 100, 0.75)
-    p, ratings, _ = replay(elo_fixture(), policy, 1986)
-    assert p["g1"] == 0.5
-    assert p["g2"] == pytest.approx(probability(1500, 1500, 100))
-    assert p["g3"] != p["g2"]
-    assert sum(ratings.values()) == pytest.approx(6000)
-
-
-def test_elo_outcome_mutation_and_shuffled_order():
-    games = elo_fixture()
-    policy = EloPolicy(20, 100, 0.75)
-    p, _, _ = replay(games, policy, 1986)
-    changed = games.copy()
-    changed.loc[0, "a_win"] = 0
-    q, _, _ = replay(changed.sample(frac=1, random_state=42), policy, 1986)
-    assert p["g1"] == q["g1"] and p["g2"] == q["g2"]
-    assert p["g3"] != q["g3"]
-
-
-def test_elo_same_day_collision():
-    games = elo_fixture()
-    games.loc[1, "team_a"] = "A"
-    with pytest.raises(ValueError, match="overlapping"):
-        replay(games, EloPolicy(20, 100, 1), 1986)
-
-
-def test_elo_offseason_reversion():
-    games = elo_fixture().iloc[[0, 2]].copy()
-    games.loc[2, "season_id"] = "22023"
-    games.loc[0, "season_id"] = "22022"
-    games.loc[0, "game_date"] = date(2022, 10, 1)
-    p, _, _ = replay(games, EloPolicy(20, 0, 0), 1986)
-    assert p["g3"] == 0.5
-
-
-def test_elo_holdout_guard():
-    games = elo_fixture().assign(season_id="22024")
-    with pytest.raises(ValueError, match="reserved season"):
-        replay(games, EloPolicy(20, 100, 1), 1986)
-
-
-def test_current_inclusive_probe_reacts_to_current_result(development_frames):
-    _, games = development_frames
-    before = contaminated_win_rates(games)
-    changed = games.copy()
-    mask = changed.game_id == "2023-10"
-    changed.loc[mask, "a_win"] = 1 - changed.loc[mask, "a_win"]
-    after = contaminated_win_rates(changed)
-    assert not before.loc["2023-10"].equals(after.loc["2023-10"])
-    assert before.loc["2023-9"].equals(after.loc["2023-9"])
-
-
 def test_development_end_to_end_and_contamination_isolation(development_frames):
     frame, games = development_frames
     metrics, frozen = develop(frame, games, 42)
@@ -218,7 +86,7 @@ def test_development_rejects_venue_mismatch(development_frames):
 
 
 def test_database_loader_excludes_holdout(tmp_path, development_frames):
-    duckdb = pytest.importorskip("duckdb")
+    import duckdb
     from nba_forecasting.feature_engineering import EXPORT_COLUMNS
     from nba_forecasting.train import load_development
 

@@ -1,31 +1,26 @@
-import json
-from pathlib import Path
-import shutil
+"""Feature build, integrity checks and publication."""
+
+import importlib
+
 import pytest
+
 from nba_forecasting import build_features as bf, acquire
-from nba_forecasting.config import ROOT, artifact_paths
+from nba_forecasting.config import artifact_paths
 from nba_forecasting.run_metadata import new_run_id
-from feature_fixtures import fixture_games, make_db
+from tests.feature_fixtures import fixture_games, make_db
 
 
-@pytest.fixture
-def root(tmp_path):
-    (tmp_path / "config").mkdir()
-    shutil.copy(ROOT / "config/project.toml", tmp_path / "config/project.toml")
-    return tmp_path
-
-
-def test_missing_season_gate(root, monkeypatch):
+def test_missing_season_gate(checkout, monkeypatch):
     monkeypatch.setattr(
         bf.bulk_acquire,
         "coverage",
         lambda *a: {"coverage_gate_passed": True, "valid_seasons": 39, "gaps": ["1986-87"]},
     )
     with pytest.raises(ValueError, match="requires all 40"):
-        bf.verified_inputs(root)
+        bf.verified_inputs(checkout)
 
 
-def test_drift_gate(root, monkeypatch):
+def test_drift_gate(checkout, monkeypatch):
     monkeypatch.setattr(
         bf.bulk_acquire,
         "coverage",
@@ -38,21 +33,21 @@ def test_drift_gate(root, monkeypatch):
         },
     )
     with pytest.raises(ValueError, match="schema drift"):
-        bf.verified_inputs(root)
+        bf.verified_inputs(checkout)
 
 
-def test_source_hash_gate(root):
-    source = root / "x.parquet"
+def test_source_hash_gate(checkout):
+    source = checkout / "x.parquet"
     source.write_bytes(b"a")
     entries = [{"season": "test", "file": source.name, "sha256": acquire.sha256(source)}]
-    bf.check_sources(root, entries)
+    bf.check_sources(checkout, entries)
     source.write_bytes(b"b")
     with pytest.raises(ValueError, match="Source changed"):
-        bf.check_sources(root, entries)
+        bf.check_sources(checkout, entries)
 
 
-def test_build_lock(root):
-    lock = root / "build.lock"
+def test_build_lock(checkout):
+    lock = checkout / "build.lock"
     with bf.exclusive_build(lock):
         with pytest.raises(ValueError, match="Build lock exists"):
             with bf.exclusive_build(lock):
@@ -60,8 +55,8 @@ def test_build_lock(root):
     assert not lock.exists()
 
 
-def test_manifest_detects_corruption(root):
-    paths = artifact_paths(root)
+def test_manifest_detects_corruption(checkout):
+    paths = artifact_paths(checkout)
     run = new_run_id()
     archive = paths["artifacts"] / "feature_builds"
     archive.mkdir(parents=True)
@@ -75,14 +70,15 @@ def test_manifest_detects_corruption(root):
         bf.manifest_path(paths),
         {"run_id": run, "metadata_sha256": acquire.sha256(meta), "output_sha256": hashes},
     )
-    assert bf.verify_latest(root)["run_id"] == run
+    assert bf.verify_latest(checkout)["run_id"] == run
     paths["features"].write_bytes(b"changed")
     with pytest.raises(ValueError, match="features checksum mismatch"):
-        bf.verify_latest(root)
+        bf.verify_latest(checkout)
 
 
 def test_optional_null_review():
-    duckdb = pytest.importorskip("duckdb")
+    import duckdb
+
     with duckdb.connect(":memory:") as db:
         db.execute(
             "CREATE TABLE source_team_games AS SELECT * FROM (VALUES ('22023', 0, NULL::DOUBLE), ('22023', 1, NULL::DOUBLE)) t(SEASON_ID,FG3A,FG3_PCT)"
@@ -103,10 +99,11 @@ def test_optional_null_review():
         assert len(review["unresolved"]) == 1
 
 
-def test_export_readback(root):
-    duckdb = pytest.importorskip("duckdb")
+def test_export_readback(checkout):
+    import duckdb
+
     frame, neutral = fixture_games()
-    target = root / "features.parquet"
+    target = checkout / "features.parquet"
     with make_db(duckdb, frame, neutral) as db:
         db.execute(
             "COPY (SELECT * FROM features ORDER BY game_date,game_id) TO ? (FORMAT PARQUET)",
@@ -117,11 +114,11 @@ def test_export_readback(root):
             bf.verify_export(db, target, 7)
 
 
-def test_offline_build_round_trip(root, monkeypatch):
+def test_offline_build_round_trip(checkout, monkeypatch):
     # Synthetic two-season integration fixture; production's full-40 gate is tested separately.
-    pytest.importorskip("duckdb")
-    pytest.importorskip("pyarrow")
-    paths = artifact_paths(root)
+    importlib.import_module("duckdb")
+    importlib.import_module("pyarrow")
+    paths = artifact_paths(checkout)
     directory = paths["seasons"]
     directory.mkdir(parents=True)
     frame, neutral = fixture_games()
@@ -149,16 +146,16 @@ def test_offline_build_round_trip(root, monkeypatch):
         "manual_review_required": False,
     }
     monkeypatch.setattr(bf, "verified_inputs", lambda *a: report)
-    result = bf.build(root)
+    result = bf.build(checkout)
     assert result["metrics"]["eligible_games"] == 6 and result["feature_order"] == list(
         bf.fe.FEATURE_COLUMNS
     )
-    assert bf.verify_latest(root) == result
+    assert bf.verify_latest(checkout) == result
     assert paths["database"].exists() and paths["features"].exists()
     # Failure during input validation must preserve the last good build.
     monkeypatch.setattr(
         bf, "verified_inputs", lambda *a: (_ for _ in ()).throw(ValueError("bad input"))
     )
     with pytest.raises(ValueError, match="bad input"):
-        bf.build(root)
-    assert bf.verify_latest(root) == result
+        bf.build(checkout)
+    assert bf.verify_latest(checkout) == result

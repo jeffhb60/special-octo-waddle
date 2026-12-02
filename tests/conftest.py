@@ -1,11 +1,18 @@
+"""Shared synthetic inputs and offline test configuration."""
+
 from datetime import date, timedelta
+import shutil
+import urllib.request
 
 import pandas as pd
 import pytest
 
+from nba_forecasting.config import ROOT
+from tests.development_fixtures import development_frames, development_template
 
-@pytest.fixture
-def pilot_raw():
+
+@pytest.fixture(scope="session")
+def pilot_raw_template():
     """Entirely synthetic season, 30 teams, 82 rounds, no actual NBA results."""
     rows = []
     for round_no in range(82):
@@ -36,6 +43,25 @@ def pilot_raw():
     return pd.DataFrame(rows)
 
 
+@pytest.fixture
+def pilot_raw(pilot_raw_template):
+    return pilot_raw_template.copy(deep=True)
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    (tmp_path / "config").mkdir()
+    shutil.copyfile(ROOT / "config/project.toml", tmp_path / "config/project.toml")
+    return tmp_path
+
+
+@pytest.fixture
+def duckdb_module():
+    import duckdb
+
+    return duckdb
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--strict-no-skips", action="store_true", help="Fail if any tests are skipped."
@@ -55,8 +81,12 @@ def pytest_sessionfinish(session, exitstatus):
 @pytest.fixture(autouse=True)
 def block_http_requests(monkeypatch):
     import requests
+    from nba_forecasting import live_data
 
     def forbidden(*args, **kwargs):
         raise AssertionError("HTTP requests are forbidden in offline tests")
 
     monkeypatch.setattr(requests.sessions.Session, "request", forbidden)
+    monkeypatch.setattr(urllib.request, "urlopen", forbidden)
+    # live_data imports urlopen directly, so patch its bound alias too.
+    monkeypatch.setattr(live_data, "urlopen", forbidden)
