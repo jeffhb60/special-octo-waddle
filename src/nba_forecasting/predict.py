@@ -58,8 +58,10 @@ def frozen_predictions(features, classifier, calibrator, ridge):
     x = models.predictors(features)
     if tuple(x.columns) != FEATURE_COLUMNS:
         raise ValueError("Unexpected feature order")
-    p = models.win_probability(classifier, x, calibrator)
-    margin = ridge.predict(x)
+    p = np.asarray(models.win_probability(classifier, x, calibrator))
+    margin = np.asarray(ridge.predict(x))
+    if p.shape != (len(x),) or margin.shape != (len(x),):
+        raise ValueError("Expected one probability and margin per game")
     if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any() or not np.isfinite(margin).all():
         raise ValueError("Invalid frozen predictions")
     return p, margin
