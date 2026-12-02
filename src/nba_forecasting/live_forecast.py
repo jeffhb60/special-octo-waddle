@@ -8,7 +8,7 @@ from math import isfinite
 import pandas as pd
 
 from . import models
-from .elo import EloPolicy, probability
+from .elo import EloPolicy, probability, record_game, revert_ratings
 from .feature_engineering import FEATURE_COLUMNS, MIN_PRIOR, REST_CAP, WINDOWS
 
 TIP_BUFFER = timedelta(minutes=2)
@@ -19,10 +19,7 @@ def history_as_of(results, state, cutoff):
     if state["last_season"] != 2025 or len(state["ratings"]) != 30:
         raise ValueError("Unexpected end-of-holdout anchor")
     policy = EloPolicy(**state["policy"])
-    ratings = {
-        team: policy.initial + policy.retention * (r - policy.initial)
-        for team, r in state["ratings"].items()
-    }
+    ratings = revert_ratings(state["ratings"], policy, policy.retention)
     if not all(isfinite(r) for r in ratings.values()):
         raise ValueError("Nonfinite Elo anchor")
     if cutoff.isoformat() <= state["last_game_date"]:
@@ -44,9 +41,7 @@ def history_as_of(results, state, cutoff):
                 raise ValueError("Invalid or overlapping current-season team history")
             if g.status != 3 or g.neutral is None or hp == ap:
                 raise ValueError("Unverified outcome in Elo history")
-            p = probability(ratings[a], ratings[b], 0 if g.neutral else policy.home_advantage)
-            change = policy.k * (int(hp > ap) - p)
-            updates[a], updates[b] = ratings[a] + change, ratings[b] - change
+            record_game(ratings, updates, policy, a, b, int(hp > ap), g.neutral)
             for team, pts, margin in ((a, hp, hp - ap), (b, ap, ap - hp)):
                 histories[team].append((pts, margin, int(margin > 0)))
                 prior_counts[team] += 1

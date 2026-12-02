@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from . import models
-from .elo import EloPolicy, probability
+from .elo import EloPolicy, record_game, revert_ratings
 from .feature_engineering import FEATURE_COLUMNS
 
 
@@ -37,20 +37,12 @@ def continue_elo(games, state):
         ):
             raise ValueError("Invalid holdout Elo season")
         if season != last_season:
-            retention = policy.retention ** (season - last_season)
-            ratings = {
-                t: policy.initial + retention * (r - policy.initial) for t, r in ratings.items()
-            }
+            ratings = revert_ratings(ratings, policy, policy.retention ** (season - last_season))
         updates = {}
         for game in batch:
-            a, b = game.team_a, game.team_b
-            if a == b or a in updates or b in updates or game.a_win not in (0, 1):
-                raise ValueError("Invalid or overlapping Elo game")
-            ra, rb = ratings.get(a, policy.initial), ratings.get(b, policy.initial)
-            p = probability(ra, rb, 0.0 if game.known_neutral else policy.home_advantage)
-            predictions[game.game_id] = p
-            change = policy.k * (game.a_win - p)
-            updates[a], updates[b] = ra + change, rb - change
+            predictions[game.game_id] = record_game(
+                ratings, updates, policy, game.team_a, game.team_b, game.a_win, game.known_neutral
+            )
         ratings.update(updates)
         last_day, last_season = day, season
     return pd.Series(predictions, name="elo_probability", dtype=float), {
