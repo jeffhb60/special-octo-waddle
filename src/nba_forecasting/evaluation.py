@@ -1,15 +1,19 @@
-"""Matched holdout metrics and predeclared point-estimate decision criteria."""
+"""Shared cohort metrics and predeclared historical decision criteria."""
 
 import numpy as np
 
 from . import models
+from .models import log_losses as losses
 from .uncertainty import paired_interval
 
 
-def losses(y, p):
-    p = np.clip(np.asarray(p, dtype=float), models.EPSILON, 1 - models.EPSILON)
-    y = np.asarray(y, dtype=float)
-    return -(y * np.log(p) + (1 - y) * np.log1p(-p))
+def summarize_predictions(y, probabilities, mov=(), margins=None):
+    """Score named predictions on a caller-selected, nonempty cohort."""
+    return {
+        **{name: models.classification_metrics(y, p) for name, p in probabilities.items()},
+        **{name: models.margin_metrics(mov, p) for name, p in (margins or {}).items()},
+        "always_home": {"n": len(y), "accuracy": float(np.mean(y))},
+    }
 
 
 def evaluate(frame):
@@ -28,11 +32,12 @@ def evaluate(frame):
     )
 
     def summarize(rows):
-        return {
-            **{c: models.classification_metrics(rows.home_win, rows[c]) for c in class_columns},
-            **{c: models.margin_metrics(rows.mov, rows[c]) for c in margin_columns},
-            "always_home": {"n": len(rows), "accuracy": float(rows.home_win.mean())},
-        }
+        return summarize_predictions(
+            rows.home_win,
+            {c: rows[c] for c in class_columns},
+            rows.mov,
+            {c: rows[c] for c in margin_columns},
+        )
 
     pooled = summarize(frame)
     by_season = {str(s): summarize(g) for s, g in frame.groupby("season_id")}

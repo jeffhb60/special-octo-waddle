@@ -48,13 +48,19 @@ def fit_margin(train, alpha: float):
     return make_pipeline(StandardScaler(), Ridge(alpha=alpha)).fit(predictors(train), train.mov)
 
 
+def log_losses(y, p):
+    """Per-game clipped log loss; callers validate the prediction cohort."""
+    p = np.clip(np.asarray(p, dtype=float), EPSILON, 1.0 - EPSILON)
+    y = np.asarray(y, dtype=float)
+    return -(y * np.log(p) + (1 - y) * np.log1p(-p))
+
+
 def classification_metrics(y, p):
     y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
     if y.ndim != 1 or y.shape != p.shape or not len(y):
         raise ValueError("Mismatched or empty classification arrays")
     if not np.isin(y, [0, 1]).all() or not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
         raise ValueError("Invalid outcome or probability")
-    clipped = np.clip(p, EPSILON, 1.0 - EPSILON)
     bins = []
     for i in range(10):
         lo, hi = i / 10, (i + 1) / 10
@@ -70,7 +76,7 @@ def classification_metrics(y, p):
         )
     return {
         "n": len(y),
-        "log_loss": float(-np.mean(y * np.log(clipped) + (1 - y) * np.log1p(-clipped))),
+        "log_loss": float(log_losses(y, p).mean()),
         "brier": float(np.mean((p - y) ** 2)),
         "auc": float(roc_auc_score(y, p)) if len(np.unique(y)) == 2 else None,
         "accuracy": float(np.mean((p >= 0.5) == y)),
