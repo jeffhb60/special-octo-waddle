@@ -10,6 +10,7 @@ import pandas as pd
 from . import models
 from .elo import EloPolicy, probability, record_game, revert_ratings
 from .feature_engineering import FEATURE_COLUMNS, MIN_PRIOR, REST_CAP, WINDOWS
+from .predict import frozen_predictions
 
 TIP_BUFFER = timedelta(minutes=2)
 
@@ -115,16 +116,8 @@ def forecast_day(
                 for k, v in values.items()
             }
             frame = pd.DataFrame([x], columns=list(FEATURE_COLUMNS))
-            row["logistic_probability"] = float(
-                models.win_probability(classifier, frame, calibrator)[0]
-            )
-            row["ridge_margin"] = float(ridge.predict(models.predictors(frame))[0])
-            if (
-                not isfinite(row["logistic_probability"])
-                or not 0 <= row["logistic_probability"] <= 1
-                or not isfinite(row["ridge_margin"])
-            ):
-                raise ValueError("Invalid live inference")
+            p, margin = frozen_predictions(frame, classifier, calibrator, ridge)
+            row["logistic_probability"], row["ridge_margin"] = float(p[0]), float(margin[0])
             features.append({"game_id": g.game_id, **x})
         forecasts.append(row)
     return (
