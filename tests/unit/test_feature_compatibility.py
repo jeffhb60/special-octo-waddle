@@ -94,6 +94,7 @@ def test_current_build(published):
         ("config/project.toml", "config"),
         ("uv.lock", "dependency lock"),
         ("src/nba_forecasting/feature_engineering.py", "pipeline code"),
+        ("src/nba_forecasting/artifacts.py", "pipeline code"),
         ("data/seasons/1986-87.parquet", "source 1986-87"),
         ("data/features.parquet", "features checksum"),
     ],

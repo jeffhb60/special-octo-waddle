@@ -15,16 +15,13 @@ import pandas as pd
 
 from . import locked_inputs as locked
 from . import models
+from .artifacts import write_json as write_json
 from .evaluation import evaluate
 from .feature_engineering import EXPORT_COLUMNS, FEATURE_COLUMNS
 from .predict import continue_elo, frozen_predictions
 
 ROOT = Path(__file__).resolve().parents[2]
 SEASONS = ("22024", "22025")
-
-
-def write_json(path, value):
-    Path(path).write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def git_state(root):
