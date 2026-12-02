@@ -1,27 +1,37 @@
+# Python and virtual environments
 .venv/
 __pycache__/
 *.py[cod]
+
+# Testing and linting
 .pytest_cache/
 .ruff_cache/
 .coverage
+htmlcov/
+
+# Environment variables
 .env
 .env.*
 !.env.example
+
+# Editors and operating systems
+.idea/
+.vscode/
 .DS_Store
+Thumbs.db
+
+# Generated data
 /data/*
 !/data/seasons/
 /data/seasons/*
 !/data/seasons/.gitkeep
-/artifacts/*
-!/artifacts/.gitkeep
-.idea/
+
+# Curated reference data
 !/data/reference/
 /data/reference/*
 !/data/reference/venue_evidence.csv
 !/data/reference/venue_overrides.csv
 
-# Phase 4A: track only curated venue reference inputs.
-!/data/reference/
-/data/reference/*
-!/data/reference/venue_evidence.csv
-!/data/reference/venue_overrides.csv
+# Generated artifacts
+/artifacts/*
+!/artifacts/.gitkeep
