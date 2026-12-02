@@ -15,6 +15,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 import pandas as pd
 
+from .artifacts import publish_acquisition_report, read_json
 from .artifacts import sha256 as sha256
 from .config import ROOT, artifact_paths, load_config
 from .game_log_validation import (
@@ -137,7 +138,7 @@ def inspect_cache(target: Path, status_path: Path, season: str) -> dict:
     # Carry the original audit metadata forward only when its hash and retrieval
     # timestamp match the independently verified cache provenance.
     try:
-        prior = json.loads(target.with_suffix(".validation.json").read_text(encoding="utf-8"))
+        prior = read_json(target.with_suffix(".validation.json"))
         if prior.get("sha256") == digest and prior.get("retrieved_at_utc") == retrieved:
             for key in ("source_rows", "source_exclusions"):
                 if key in prior:
@@ -212,12 +213,7 @@ def acquire_season(
     result.update(checked_at_utc=utc_now(), elapsed_seconds=round(time.monotonic() - started, 3))
     # Preserve per-attempt status history; JSON is the latest validation report.
     append_status(status_path, result)
-    temp = log_path.with_suffix(".json.tmp")
-    try:
-        temp.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        temp.replace(log_path)
-    finally:
-        temp.unlink(missing_ok=True)
+    publish_acquisition_report(log_path, result)
     return result
 
 
