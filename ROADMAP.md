@@ -14,8 +14,13 @@ The goal is to build a reliable, reproducible NBA forecasting research platform 
 | 4A: Venue review | v0.5.1 | Complete | 137 known neutral games, revised development inputs |
 | 5: Historical evaluation | v0.6.0 | Released | Frozen holdout passed point-estimate gates |
 | 6: Live forecasting | v0.7.0 target | In progress | First forecast and outcome reconciliation succeeded |
-| 6A: Maintainability | No release assigned | In progress | Documentation and isolated refactoring |
-| 7: Dashboard | v0.8.0 target | Planned, optional | Read-only forecast and results display |
+| 6A: Maintainability | No release assigned | Implementation merged; verification pending | Shared services and regression coverage |
+| 6B: Expanded acquisition | Planned | Next research milestone | Provider inventory, point-in-time data and advanced team statistics |
+| 6C: Feature engineering | Planned | Planned | Efficiency, four factors, opponent strength, form and scheduling |
+| 6D–6F: Challenger models | Planned | Planned | Model registry, specialists and comprehensive tabular candidates |
+| 6G: Ensemble evaluation | Planned | Planned | Out-of-sample blending and stacking |
+| G1–G5: Dashboard | Planned | Planned in parallel | Read-only inspection, data explorer, jobs, model registry and comparisons |
+| 7–9: Integration and production | Planned | Conditional | Integrated research workflows, automation, deployment and readiness |
 
 Phases 0–1 use historical milestone mappings, not retroactively published semantic releases. Detailed acceptance evidence is retained in the [research records](docs/research-history.md). [v0.6.0 release](https://github.com/jeffhb60/special-octo-waddle/releases/tag/v0.6.0) is the historical benchmark.
 
@@ -35,7 +40,7 @@ See [live operations](docs/live-operations.md) and the [full protocol](docs/phas
 
 ## Maintainability (Phase 6A)
 
-Documentation cleanup can proceed without changing the live model policy. Keep source refactoring on a separate branch or worktree. Preserve old artifacts, protocols and independent verification paths. See the [maintenance plan](docs/maintenance.md) for priorities and acceptance checks. No change to the existing release sequence is implied.
+The seven implementation checkpoints through Phase 6A.2.7 are merged. Phase 6A.2.8–9 require the exact synthetic equivalence comparison, full no-skip test suite, lint and format checks, and CI review. Record the actual evidence in [architecture closeout](docs/architecture-closeout.md). Keep the live pilot separate. Once the closeout gate passes, stop broad refactoring and begin the research and GUI milestones. Package version remains 0.6.0; future release numbers will be assigned in actual release order, not independently per parallel branch.
 
 ## Next modeling research (proposed)
 
@@ -51,6 +56,16 @@ Historical holdout outcomes are already known. Do not tune on them and then clai
 
 ## Dashboard and production
 
-The optional dashboard should read approved historical and live exports separately, show probabilities, margins, outcomes and coverage, and avoid running training inside the serving process. Confirm redistribution rights and costs before public hosting.
+Start the GUI in parallel with expanded data research after the architecture acceptance gate:
+
+| Milestone | Scope | Acceptance |
+| --- | --- | --- |
+| G1 | Read-only overview, games, forecasts and evaluation | Verify artifact integrity; display original and research cohorts separately |
+| G2 | Data coverage, feature and provider exploration | Read-only queries; explicit missingness and cutoff metadata |
+| G3 | Job management | Isolated worker processes, durable job status and logs, cancellation and concurrency controls |
+| G4 | Model registry and training management | Versioned configurations, reproducible jobs and explicit activation |
+| G5 | Comparative evaluation | Matched cohorts, calibration, margins, coverage and exports |
+
+Streamlit and Plotly are proposed for the initial local dashboard; validate their suitability in G1. Keep analytical storage in DuckDB/Parquet and consider SQLite for durable job state when needed. No GUI dependencies have been added yet. Avoid running training inside the display process. Confirm redistribution rights and costs before public hosting.
 
 Production readiness (v1.0.0) remains conditional on reliable data, trustworthy timing, measured predictive value, monitoring and acceptable data rights. Aim for laptop CPU training, modest storage and no required paid infrastructure.

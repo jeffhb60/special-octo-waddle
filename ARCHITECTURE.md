@@ -36,9 +36,19 @@ The current implementation is a flat Python package under `src/nba_forecasting/`
 | Model definitions and development | `models.py`, `elo.py`, `model_protocol.py`, `development.py`, `train.py` |
 | Historical scoring | `backtest.py`, `predict.py`, `evaluation.py`, `uncertainty.py`, `locked_inputs.py` |
 | Live data and inference | `live_data.py`, `live_forecast.py`, `live.py` |
-| Shared configuration and IDs | `config.py`, `run_metadata.py` |
+| Shared configuration, artifact I/O and reproducibility | `config.py`, `artifacts.py`, `run_metadata.py` |
 
 Tests are in `tests/`, project settings in `config/project.toml`, and release and verification scripts in `tools/`.
+
+## Shared workflow boundaries
+
+- `artifacts.py` owns file digests, JSON I/O and atomic acquisition-report publication.
+- `run_metadata.py` owns UTC timestamps, run identities and diagnostic Git/dependency metadata.
+- `locked_inputs.py` owns frozen input and runtime verification, including strict Git ancestry checks.
+- `feature_compatibility.py` verifies published feature artifacts without invoking the builder.
+- `elo.py`, `predict.py` and `evaluation.py` share rating updates, regression inference and named-model scoring respectively. The development, holdout and live workflows retain separate temporal and eligibility rules.
+
+The package remains flat to preserve existing source archive contracts. A future GUI should consume verified read-only artifacts and call the existing workflow entry points through isolated jobs; it should not duplicate model calculations or run long training tasks in the display process.
 
 ## Data and artifacts
 
@@ -70,7 +80,7 @@ The statistical roles are deliberately distinct: Elo estimates team strength and
 - The live ledger checks the source policy hash and original frozen inference code. It rejects incompatible versions instead of mixing experiments.
 - A failed source reconciliation stops or excludes unsafe inputs rather than inventing data.
 
-The detailed contracts remain in the [research records](docs/research-history.md), including the [live policy](docs/phase-6.md). Do not edit the active forecast code or pinned artifacts during the pilot.
+The detailed contracts remain in the [research records](docs/research-history.md), including the [live policy](docs/phase-6.md). Do not edit the active forecast code or pinned artifacts during the pilot. The approved pilot checkout remains at `fc707622d57f51dfcd101d48a81002f8e8586caf`; refactored `main` is a separate research implementation and is intentionally incompatible with the original frozen runtime checks.
 
 ## Future architecture
 

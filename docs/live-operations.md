@@ -4,7 +4,7 @@ Run the forecasting program every morning before the first NBA tip-off. It uses 
 
 ## Before the first run
 
-Use the reviewed Phase 6 checkout with a clean Git working tree and synchronized system clock. Keep the original model and backtest directories:
+Use the original Phase 6 checkout with a clean Git working tree and synchronized system clock. During this pilot, its branch must remain `feature/phase-6-live-forecasting` at commit `fc707622d57f51dfcd101d48a81002f8e8586caf`. Check `git branch --show-current`, `git rev-parse HEAD` and `git status --short` before running. Do not pull refactored `main` into this checkout. The new research implementation intentionally fails the original frozen runtime comparison. Keep the original model and backtest directories:
 
 - `artifacts/model_runs/20261130T232747Z-c7c5ad758cea`
 - `artifacts/backtest_runs/20261201T000705Z-e030b68f716e`
