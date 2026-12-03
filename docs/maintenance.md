@@ -1,6 +1,6 @@
 # Maintenance and future model architecture
 
-Phase 6A separates presentation and maintainability work from the frozen live experiment. The initial change is documentation only. No version bump or statistical change is needed for it.
+Phase 6A separates presentation and maintainability work from the frozen live experiment. The architectural implementation is merged through Phase 6A.2.7. The final acceptance gate is tracked in [architecture closeout](architecture-closeout.md). No version bump is required for this maintenance work.
 
 ## Protect the pilot
 
@@ -8,18 +8,11 @@ The live ledger hashes `live.py`, `live_data.py` and `live_forecast.py`; even co
 
 Do not change any runtime code, dependencies, feature contracts or archived files in the active live checkout during the pilot. Do not weaken the checks to permit a refactor. Use an isolated research worktree with separate generated artifacts. Worktrees do not copy ignored data or artifacts automatically. Never point a refactored candidate at the active live ledger. A later policy revision requires an explicitly separate evaluation cohort.
 
-## Refactoring backlog (proposed)
+## Implemented maintenance changes
 
-| Priority | Work | Acceptance check |
-| --- | --- | --- |
-| 1 | Consolidate duplicate SHA-256 utilities in `acquire.py` and `locked_inputs.py`. | Identical digest results and path handling. |
-| 2 | Centralize JSON serialization from `backtest.py` and `build_features.py`. | Preserve exact newline, encoding, Unicode and NaN behavior of each existing format. |
-| 3 | Share Git metadata lookup while preserving strict and diagnostic callers' behavior. | Clean/dirty/error cases tested separately. |
-| 4 | Review duplicated locking and staged publication. | Preserve lock semantics, atomicity and cleanup on failure. |
-| 5 | Split long orchestration functions in `live.py`, `build_features.py` and `train.py` into clear steps. | Same results, exclusions and failure behavior on fixed fixtures. |
-| 6 | Remove redundant ignore rules and simplify obsolete release tooling where appropriate. | Same ignore behavior; retain historical reproducibility tools. |
+Shared artifact operations, Elo mathematics, regression inference, model evaluation, acquisition publication and workflow metadata/integrity boundaries have been consolidated. Independent SQL/Python feature checks remain intentional redundancy. See the [closeout](architecture-closeout.md) for commit identities and acceptance evidence.
 
-These opportunities were identified in the earlier GitHub Phase 6 revision; review the corrected local source before implementing. Avoid broad directory moves or a generic utility abstraction until there is a concrete need. Independent SQL/Python feature checks are intentional redundancy, not a cleanup target.
+Do not continue broad refactoring simply to reduce line counts. Defer generalized provider interfaces, directory moves and model registries until concrete feature development requires them. Review source hashing and archive inventory whenever dependencies move; the original pilot must keep its original code and artifacts.
 
 ## Readability standards
 

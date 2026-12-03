@@ -15,6 +15,7 @@ These phase documents preserve the original methods, acceptance criteria and mea
 | [Phase 5](phase-5.md) | Locked backtest protocol |
 | [Phase 5 results](phase-5-results.md) | Historical evaluation evidence |
 | [Phase 6](phase-6.md) | Live forecasting protocol and acceptance gates |
+| [Architecture closeout](architecture-closeout.md) | Phase 6A.2 changes and acceptance evidence |
 | [Evaluation protocol](evaluation-protocol.md) | Time splits and evaluation design |
 | [Engineering decisions](decisions.md) | Technology choices and trade-offs |
 
