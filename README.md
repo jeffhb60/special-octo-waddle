@@ -36,7 +36,7 @@ NBA data → validated history → pregame features → models → forecasts
 
 The prospective pilot began November 30, 2026. The first forecast was reconciled successfully on December 1, and eight additional forecasts were generated that morning. These are early operational results, not evidence of live predictive accuracy. The pilot requires at least 28 elapsed days and 100 matched scored games before review.
 
-The architectural refactoring is implemented on `main`; the [closeout verification](docs/architecture-closeout.md) records its remaining acceptance gate. Run the original live pilot only from its pinned, separate checkout. The refactored research branch requires a new compatible feature build before future training. No new software release has been issued for this maintenance work.
+The architectural refactoring is implemented on `main`; the [closeout verification](docs/architecture-closeout.md) records the completed acceptance checks. Run the original live pilot only from its pinned, separate checkout. The refactored research branch requires a new compatible feature build before future training. No new software release has been issued for this maintenance work.
 
 ## Getting started
 

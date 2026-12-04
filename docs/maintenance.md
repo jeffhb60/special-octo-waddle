@@ -1,6 +1,6 @@
 # Maintenance and future model architecture
 
-Phase 6A separates presentation and maintainability work from the frozen live experiment. The architectural implementation is merged through Phase 6A.2.7. The final acceptance gate is tracked in [architecture closeout](architecture-closeout.md). No version bump is required for this maintenance work.
+Phase 6A separates presentation and maintainability work from the frozen live experiment. Phase 6A is complete; verified acceptance evidence is recorded in [architecture closeout](architecture-closeout.md). No version bump is required for this maintenance work.
 
 ## Protect the pilot
 
