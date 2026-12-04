@@ -38,7 +38,7 @@ The prospective pilot began November 30, 2026. The first forecast was reconciled
 
 The architectural refactoring is complete; the [closeout verification](docs/architecture-closeout.md) records its acceptance evidence. Run the original live pilot only from its pinned, separate checkout. The refactored research branch requires a new compatible feature build before future training. No new software release has been issued for this maintenance work.
 
-Expanded acquisition research (Phase 6B) has audited traditional box scores from 40 completed seasons. Phase 6B.2 local verification found 46,287 of 46,288 games usable under the inventory checks (99.9978%); all 305 local tests passed. See the [acquisition research plan](docs/phase-6b.md) and [candidate statistical contract](docs/traditional-statistics-contract.md). Inventory usability is not final feature eligibility or evidence of predictive accuracy.
+Expanded acquisition research (Phase 6B) has audited traditional box scores from 40 completed seasons. Phase 6B.2 local verification found 46,287 of 46,288 games usable under the inventory checks (99.9978%); all 305 local tests passed. See the [acquisition research plan](docs/phase-6b.md) and [candidate statistical contract](docs/phase-6b2.md). Inventory usability is not final feature eligibility or evidence of predictive accuracy.
 
 ## Getting started
 
@@ -65,7 +65,7 @@ See the [getting-started guide](docs/getting-started.md) for historical data pre
 | [Maintenance](docs/maintenance.md) | Safe refactoring and modular model design |
 | [Architecture closeout](docs/architecture-closeout.md) | Change inventory and equivalence acceptance evidence |
 | [Expanded acquisition](docs/phase-6b.md) | Historical inventory, coverage and acquisition checkpoints |
-| [Traditional-statistics contract](docs/traditional-statistics-contract.md) | Candidate schema and statistical eligibility rules |
+| [Traditional-statistics contract](docs/phase-6b2.md) | Candidate schema and statistical eligibility rules |
 | [Research records](docs/research-history.md) | Detailed phase records and decisions |
 | [Changelog](CHANGELOG.md) | Release history |
 

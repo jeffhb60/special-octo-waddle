@@ -34,7 +34,7 @@ The historical inventory verifies 40 completed regular seasons (1986-87 through 
 
 Game `0029600070` (Denver at Cleveland, November 10, 1996) has a known points-accounting discrepancy. Preserve its original source rows and independently validated game outcome. Both team records must be excluded from advanced statistical eligibility until a complete, verified correction is available. This is a candidate policy for the statistical dataset in 6B.3, not a claim that a new dataset or quarantine artifact has already been built.
 
-The [traditional-statistics contract](traditional-statistics-contract.md) defines the candidate schema, missingness rules, eligibility policy, metric definitions and provider limitations. Inventory usability does not establish final feature eligibility or predictive quality.
+The [traditional-statistics contract](phase-6b2.md) defines the candidate schema, missingness rules, eligibility policy, metric definitions and provider limitations. Inventory usability does not establish final feature eligibility or predictive quality.
 
 Generate the coverage review from the existing local inventory in the research checkout:
 
@@ -69,13 +69,17 @@ The local results above are the retained 6B.2 evidence; this document does not i
 
 ## 6B.3: Historical statistical dataset
 
-Implementation candidate: see the [dataset build and acceptance protocol](phase-6b3.md). It reuses the verified caches and shared count validation, produces paired team/opponent inputs and quarantine reasons, and publishes a new isolated artifact directory. Historical build and local acceptance remain pending.
+Historical build and local verification passed: 46,288 games, 92,576 rows, 46,287 eligible game pairs, one quarantined pair, 137 known neutral games and 325 passing tests. Implementation is on main at `8169f8f`; clean-revision reproduction and CI review remain outstanding. See the [dataset build and local evidence](phase-6b3.md).
+
+## 6B.4: Current-season statistical acquisition
+
+Implementation candidate: see the [current-season snapshot protocol](phase-6b4.md). A separate research workflow reconciles prior-day finals, reuses the historical count schema, and archives incremental game revisions and their observation times. Provider and local acceptance remain pending.
 
 ## Next checkpoints
 
 - 6B.2: Coverage review and candidate traditional-statistics contract merged.
-- 6B.3: Run and verify the versioned historical statistical dataset build.
-- 6B.4: Validate current-season statistical acquisition and point-in-time parity using a separate research policy.
+- 6B.3: Historical build and local tests passed; CI and clean-revision reproduction outstanding.
+- 6B.4: Verify initialization and incremental refresh, schema parity, provenance and failure behavior.
 - 6B.5: Review source rights, coverage, failure behavior and acceptance before feature development in 6C.
 
 Do not add odds, injuries or player availability as historical features without verifiable point-in-time data. No release is assigned to these inventory and contract checkpoints.

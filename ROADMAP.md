@@ -52,7 +52,7 @@ Phase 6A is complete. Implementation and acceptance evidence are recorded in [ar
 | 6B.4 | Planned | Current-season statistical acquisition and point-in-time parity |
 | 6B.5 | Planned | Source rights, coverage, failure behavior and acquisition acceptance |
 
-See the [Phase 6B documentation](docs/phase-6b.md) and [candidate statistical contract](docs/traditional-statistics-contract.md). The inventory verified 40 completed seasons; 46,287 of 46,288 games passed the inventory checks. One affected game remains unsuitable for advanced statistics until a verified correction is available. Inventory usability does not establish final feature eligibility. Keep the original game outcomes and source records intact.
+See the [Phase 6B documentation](docs/phase-6b.md) and [candidate statistical contract](docs/phase-6b2.md). The inventory verified 40 completed seasons; 46,287 of 46,288 games passed the inventory checks. One affected game remains unsuitable for advanced statistics until a verified correction is available. Inventory usability does not establish final feature eligibility. Keep the original game outcomes and source records intact.
 
 ## Next modeling research (proposed)
 

@@ -231,7 +231,19 @@ def acquire():
 
     for url in SCHEDULE_URLS:
         try:
-            req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Cache-Control": "no-cache"})
+            # Match the CDN compatibility fix in nba_api PR #716.
+            req = Request(
+                url,
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:158.0) "
+                        "Gecko/20100101 Firefox/158.0"
+                    ),
+                    "Referer": "https://www.nba.com/",
+                    "Accept": "application/json, text/plain, */*",
+                    "Cache-Control": "no-cache",
+                },
+            )
             with urlopen(req, timeout=25) as response:
                 payload = json.load(response)
             return accept(payload, url)
