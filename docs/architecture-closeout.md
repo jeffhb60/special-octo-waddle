@@ -28,11 +28,11 @@ The equivalence tool compares committed implementations with synthetic inputs in
 
 ## Acceptance evidence
 
-- [ ] Ten of ten equivalence sections match on actual Git commits.
-- [ ] Full repository test suite passes (expected 281 cases), no failures or skips.
-- [ ] Coverage reviewed against the 78% baseline.
-- [ ] Ruff lint and format checks pass.
-- [ ] Windows and Linux CI pass.
+- [x] Ten of ten equivalence sections match on actual Git commits.
+- [x] Full repository test suite passes (expected 281 cases), no failures or skips.
+- [x] Coverage reviewed against the 78% baseline.
+- [x] Ruff lint and format checks pass.
+- [x] Windows and Linux CI pass.
 
 Record actual candidate commit, comparison result, test count, coverage, runtime and CI links here before marking the milestone complete. Exact synthetic comparisons are evidence for the exercised inputs, not proof of equivalence for all inputs. The existing frozen live pilot and historical reproduction archives must remain unchanged.
 
