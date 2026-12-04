@@ -1,6 +1,6 @@
 # Phase 6B.4 — Current-season statistical acquisition
 
-Status: implementation candidate; local and provider verification pending.
+Status: merged in [PR #24](https://github.com/jeffhb60/special-octo-waddle/pull/24); local and initial provider validation passed.
 This is a separate research workflow for the approved 2026-27 regular season.
 It does not modify or invoke the frozen live forecast ledger, historical features,
 models or archives. No new package version or dependency is required by this change.
@@ -96,12 +96,16 @@ timestamped archive. Store backups if long-term point-in-time replay is required
 
 ## Acceptance
 
-- [ ] Full Ruff lint/format and no-skip tests; Windows/Linux CI reviewed.
-- [ ] Initial provider snapshot reconciles all accepted prior-day finals.
-- [ ] Second refresh retains previous games and accounts for new/revised/unchanged pairs.
+- [x] Local Ruff lint/format and no-skip tests: 344 passed in 15.43 s, 72 files formatted.
+- [ ] Independently inspect remote CI runs.
+- [x] Initial provider snapshot reconciles 322 accepted prior-day finals.
+- [x] Three subsequent same-cutoff refreshes retained all 322 games unchanged.
+- [ ] Observe a genuinely new or revised game prospectively, subject to source permission.
 - [ ] Verify both manifests, quarantine reports and prior snapshot checksums.
 - [ ] Current and historical output schema parity and source-specific venue policy.
-- [ ] Verify source rights and review provider failure behavior in 6B.5.
+- [ ] See [Phase 6B.5](phase-6b5.md) for offline replay and source-rights review.
+
+Run-004 used the primary CDN after request header correction, with zero rejected sources. Earlier runs used ScheduleLeagueV2 after both CDN requests returned 403. The secondary CDN was not exercised in run-004. A successful request is not proof of ongoing availability or permission. No third-party provider was added.
 
 Do not interpret these postgame counts as ready-to-use pregame predictors. A later
 feature workflow must explicitly select only versions available before its cutoff.
