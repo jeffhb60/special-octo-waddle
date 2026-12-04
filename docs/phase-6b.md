@@ -19,7 +19,7 @@ Phase 6B.1 was merged in [PR #22](https://github.com/jeffhb60/special-octo-waddl
 
 ## 6B.2: Statistical schema and coverage review
 
-Status: locally verified; pull request and CI verification pending.
+Status: locally verified and merged in [PR #23](https://github.com/jeffhb60/special-octo-waddle/pull/23).
 
 The historical inventory verifies 40 completed regular seasons (1986-87 through 2025-26), containing 46,288 games and 92,576 team-game records.
 
@@ -65,12 +65,16 @@ uv run --locked ruff format --check src tests
 uv run --locked pytest --strict-no-skips
 ```
 
-Review Windows and Linux CI before merging. The frozen Phase 5 benchmark, Phase 6 live policy, original source data and feature contract v1 remain outside the scope of this checkpoint. No package version or dependency lockfile change is required.
+The local results above are the retained 6B.2 evidence; this document does not independently reverify CI. The frozen Phase 5 benchmark, Phase 6 live policy, original source data and feature contract v1 remain outside the scope of this checkpoint. No package version or dependency lockfile change is required.
+
+## 6B.3: Historical statistical dataset
+
+Implementation candidate: see the [dataset build and acceptance protocol](phase-6b3.md). It reuses the verified caches and shared count validation, produces paired team/opponent inputs and quarantine reasons, and publishes a new isolated artifact directory. Historical build and local acceptance remain pending.
 
 ## Next checkpoints
 
-- 6B.2: Coverage review and candidate traditional-statistics contract locally verified; PR and CI pending.
-- 6B.3: Build versioned historical team/opponent statistical inputs and provenance, separately from v1 artifacts.
+- 6B.2: Coverage review and candidate traditional-statistics contract merged.
+- 6B.3: Run and verify the versioned historical statistical dataset build.
 - 6B.4: Validate current-season statistical acquisition and point-in-time parity using a separate research policy.
 - 6B.5: Review source rights, coverage, failure behavior and acceptance before feature development in 6C.
 

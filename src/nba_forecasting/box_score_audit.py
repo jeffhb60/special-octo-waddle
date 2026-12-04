@@ -13,8 +13,12 @@ import pandas as pd
 FIELDS = ("PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "OREB", "DREB", "REB", "TOV")
 
 
-def audit_frame(frame: pd.DataFrame) -> dict:
-    """Measure availability; never repair, impute or discard source rows."""
+def inspect_frame(frame: pd.DataFrame) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
+    """Return the v1 inventory, validated counts, and per-row failure flags.
+
+    Missing prerequisites do not count as failed accounting identities. They
+    instead produce field-level reasons. The input frame is never modified.
+    """
     if frame.empty or not frame.columns.is_unique:
         raise ValueError("Empty frame or duplicate columns")
     keys = frame[["GAME_ID", "TEAM_ID"]]
@@ -25,6 +29,7 @@ def audit_frame(frame: pd.DataFrame) -> dict:
     valid = pd.Series(True, index=frame.index)
     values = {}
     fields = {}
+    reasons = {}
     for name in FIELDS:
         present = name in frame
         raw = frame[name] if present else pd.Series(np.nan, index=frame.index)
@@ -38,6 +43,11 @@ def audit_frame(frame: pd.DataFrame) -> dict:
             "invalid_rows": int((raw.notna() & ~good).sum()),
             "valid_rows": int(good.sum()),
         }
+        if not present:
+            reasons[f"missing_column:{name}"] = pd.Series(True, index=frame.index)
+        else:
+            reasons[f"missing_count:{name}"] = raw.isna()
+            reasons[f"invalid_count:{name}"] = raw.notna() & ~good
         values[name] = numeric.where(good)
         valid &= good
     v = pd.DataFrame(values, index=frame.index)
@@ -59,9 +69,10 @@ def audit_frame(frame: pd.DataFrame) -> dict:
         checked = v[list(required)].notna().all(axis=1)
         failed = checked & ~passed
         identities[name] = {"checked_rows": int(checked.sum()), "failed_rows": int(failed.sum())}
+        reasons[f"identity:{name}"] = failed
         usable &= ~failed
     paired = usable.groupby(frame.GAME_ID).all()
-    return {
+    report = {
         "rows": len(frame),
         "games": len(paired),
         "fields": fields,
@@ -71,6 +82,13 @@ def audit_frame(frame: pd.DataFrame) -> dict:
         "usable_games": int(paired.sum()),
         "all_games_usable": bool(paired.all()),
     }
+    return report, v, pd.DataFrame(reasons, index=frame.index)
+
+
+def audit_frame(frame: pd.DataFrame) -> dict:
+    """Measure availability; never repair, impute or discard source rows."""
+    report, _, _ = inspect_frame(frame)
+    return report
 
 
 def audit_source(root: Path, start: str, end: str) -> dict:

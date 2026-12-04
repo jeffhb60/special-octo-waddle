@@ -4,7 +4,17 @@ version = "0.6.0"
 description = "NBA forecasting and analytics research prototype"
 readme = "README.md"
 requires-python = ">=3.13.5,<3.14"
-dependencies = ["nba_api", "duckdb", "pandas", "pyarrow", "scikit-learn", "joblib", "numpy", "requests"]
+dependencies = [
+    "nba_api",
+    "duckdb",
+    "pandas",
+    "pyarrow",
+    "scikit-learn",
+    "joblib",
+    "numpy",
+    "requests",
+    "pandas-stubs~=3.1.1",
+]
 
 [dependency-groups]
 dev = ["pytest", "pytest-cov>=7,<8", "ruff>=0.9,<1"]
