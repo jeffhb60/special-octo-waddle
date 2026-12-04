@@ -36,6 +36,10 @@ NBA data → validated history → pregame features → models → forecasts
 
 The prospective pilot began November 30, 2026. The first forecast was reconciled successfully on December 1, and eight additional forecasts were generated that morning. These are early operational results, not evidence of live predictive accuracy. The pilot requires at least 28 elapsed days and 100 matched scored games before review.
 
+The architectural refactoring is complete; the [closeout verification](docs/architecture-closeout.md) records its acceptance evidence. Run the original live pilot only from its pinned, separate checkout. The refactored research branch requires a new compatible feature build before future training. No new software release has been issued for this maintenance work.
+
+Expanded acquisition research (Phase 6B) has audited traditional box scores from 40 completed seasons. Phase 6B.2 local verification found 46,287 of 46,288 games usable under the inventory checks (99.9978%); all 305 local tests passed. See the [acquisition research plan](docs/phase-6b.md) and [candidate statistical contract](docs/traditional-statistics-contract.md). Inventory usability is not final feature eligibility or evidence of predictive accuracy.
+
 ## Getting started
 
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). From the repository root in PowerShell:
@@ -59,6 +63,9 @@ See the [getting-started guide](docs/getting-started.md) for historical data pre
 | [Live operations](docs/live-operations.md) | Run, monitor and troubleshoot the pilot |
 | [Methodology](docs/methodology.md) | How models and evaluation work |
 | [Maintenance](docs/maintenance.md) | Safe refactoring and modular model design |
+| [Architecture closeout](docs/architecture-closeout.md) | Change inventory and equivalence acceptance evidence |
+| [Expanded acquisition](docs/phase-6b.md) | Historical inventory, coverage and acquisition checkpoints |
+| [Traditional-statistics contract](docs/traditional-statistics-contract.md) | Candidate schema and statistical eligibility rules |
 | [Research records](docs/research-history.md) | Detailed phase records and decisions |
 | [Changelog](CHANGELOG.md) | Release history |
 
