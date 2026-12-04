@@ -1,6 +1,6 @@
 # Phase 6B.3 — Historical traditional-statistics dataset
 
-Status: implementation candidate; local historical build and acceptance pending.
+Status: historical build and local verification passed; implementation committed to main at `8169f8f`.
 This is a postgame statistical input artifact, not a pregame feature table, model
 release or change to the frozen Phase 5/6 workflows.
 
@@ -31,7 +31,7 @@ non-cooperating processes.
 ## Versioned representation
 
 Contract `traditional-box-score-v1` implements the count portion of the
-[6B.2 candidate contract](traditional-statistics-contract.md). The Parquet artifact
+[6B.2 candidate contract](phase-6b2.md). The Parquet artifact
 has two reciprocal records per game, including quarantined pairs. It uses the
 existing lower-case canonical identifier, outcome and nominal-role conventions.
 
@@ -85,17 +85,16 @@ accept a correction to the known anomaly.
 Generated outputs are ignored by Git. Hashes support reproducibility and accidental
 change detection, not tamper-proof publication or proof of historical availability.
 
-## Acceptance (pending actual local evidence)
+## Local acceptance evidence
 
-- [ ] Full repository tests, Ruff lint and formatting pass; review Windows/Linux CI.
-- [ ] All 40 original source caches reconcile to the accepted inventory.
-- [ ] 46,288 games / 92,576 team-game rows retained; 46,287 statistical pairs eligible.
-- [ ] One excluded pair (`0029600070`), independently verified scores retained.
-- [ ] Reviewed venue inventory reconciles; compare known neutral count to prior 137.
-- [ ] Manifest and Parquet outputs verified; no raw/locked/live artifact changed.
+- [x] 325 tests passed in 13.45 seconds on Windows, Python 3.13.5; no failures or skips. All 69 Python files passed Ruff formatting; lint passed.
+- [x] All 40 source caches reconciled to the accepted inventory.
+- [x] 46,288 games / 92,576 team-game rows retained; 46,287 statistical pairs eligible (99.9978%).
+- [x] One excluded pair (`0029600070`), independently verified scores retained.
+- [x] 137 known neutral games; manifest records the venue registry digest.
+- [x] Source MIN present and non-null for all 92,576 rows; game-clock duration deliberately unavailable.
+- [ ] Independently review CI on the committed revision and reproduce the build from a clean commit.
 
-Record actual local results here before marking this checkpoint complete. The
-frozen benchmark and active live pilot remain unchanged. No version bump or
-release is assigned. Phase 6B.4 will address current-season acquisition and
-historical/live parity. Phase 6C will establish the exact advanced metric and
-exclusive pregame cutoff policies before using any of these postgame inputs.
+The local build manifest was created from a dirty working tree at `7f34b66`, with implementation hashes. It is valid development evidence, not a clean-revision reproduction. The implementation was committed directly to `main` rather than through a PR. That commit also includes changes to `pyproject.toml` and `uv.lock` outside the planned five-file implementation; their necessity has not been independently reviewed. Phase 6B.4 uses that current baseline without additional dependency changes.
+
+The frozen benchmark and active live pilot remain outside the scope of this workflow. No new release is assigned. [Phase 6B.4](phase-6b4.md) addresses current-season acquisition and historical/live schema parity. Phase 6C will establish exact advanced metric and exclusive pregame cutoff policies before using these postgame inputs.
