@@ -2,20 +2,7 @@
 
 ## 6B.1: Offline box-score inventory
 
-Audit the existing completed-season caches before requesting additional data. The historical acquisition retains source columns, although feature contract v1 uses only scores, margins, wins and dates. The inventory reports presence, nulls, invalid nonnegative integer counts, accounting identities and complete two-team games by season. A usable game in this inventory has valid counts and passes the seven accounting checks for both teams; that is not yet a feature-eligibility or predictive-quality determination. Zero denominators and overtime adjustment require explicit decisions in later feature contracts.
-
-From the research checkout (not the frozen pilot), set `PYTHONPATH` if required and run:
-
-```powershell
-$env:PYTHONPATH = "$PWD\src"
-uv run --locked python -m nba_forecasting.box_score_audit --source-root "$HOME\PycharmProjects\special-octo-waddle" --output artifacts/data_audits/box_scores_v1.json
-```
-
-If the verified season caches are already in the research checkout, omit `--source-root`. The source root is read-only during this operation; never run acquisition concurrently against it. The report path must be new. The tool revalidates the existing Parquet and acquisition history, checks the source digest after reading, and records missing or invalid seasons separately. Exit 0 means all requested sources passed existing provenance and structural checks; it does not mean all advanced fields are complete. Exit 1 means at least one source failed verification. A missing dependency or other fatal error also fails the command. Do not commit generated reports or source data.
-
-The inventory covers completed seasons only; inspecting field coverage and accounting does not authorize model tuning on the previously examined holdout. It does not fetch any endpoint, verify commercial redistribution rights, or establish historical publication timestamps. It does not alter feature contract v1, locked archives or the live ledger. Treat source caches as immutable while auditing; the digest check is not a concurrent reader lock.
-
-Phase 6B.1 was merged in [PR #22](https://github.com/jeffhb60/special-octo-waddle/pull/22).
+See the [offline inventory protocol and retained evidence](phase-6b1.md). Merged in PR #22.
 
 ## 6B.2: Statistical schema and coverage review
 
@@ -32,7 +19,7 @@ The historical inventory verifies 40 completed regular seasons (1986-87 through 
 | Unusable games | 1 |
 | Game-level inventory coverage | 99.9978% |
 
-Game `0029600070` (Denver at Cleveland, November 10, 1996) has a known points-accounting discrepancy. Preserve its original source rows and independently validated game outcome. Both team records must be excluded from advanced statistical eligibility until a complete, verified correction is available. This is a candidate policy for the statistical dataset in 6B.3, not a claim that a new dataset or quarantine artifact has already been built.
+Game `0029600070` (Denver at Cleveland, November 10, 1996) has a known points-accounting discrepancy. Preserve its original source rows and independently validated game outcome. Both team records must be excluded from advanced statistical eligibility until a complete, verified correction is available. The policy is implemented in Phase 6B.3.
 
 The [traditional-statistics contract](phase-6b2.md) defines the candidate schema, missingness rules, eligibility policy, metric definitions and provider limitations. Inventory usability does not establish final feature eligibility or predictive quality.
 
@@ -73,13 +60,18 @@ Historical build and local verification passed: 46,288 games, 92,576 rows, 46,28
 
 ## 6B.4: Current-season statistical acquisition
 
-Implementation candidate: see the [current-season snapshot protocol](phase-6b4.md). A separate research workflow reconciles prior-day finals, reuses the historical count schema, and archives incremental game revisions and their observation times. Provider and local acceptance remain pending.
+Merged in [PR #24](https://github.com/jeffhb60/special-octo-waddle/pull/24). See the [snapshot protocol and local verification evidence](phase-6b4.md). Four snapshots retained 322 eligible games with no revisions after initialization; the corrected headers restored the primary CDN in run-004. 344 local tests passed.
+
+## 6B.5: Acquisition acceptance
+
+See the [offline acceptance verifier and source-rights review](phase-6b5.md). Implementation candidate; full local replay, clean-revision evidence and rights clearance are pending.
 
 ## Next checkpoints
 
 - 6B.2: Coverage review and candidate traditional-statistics contract merged.
 - 6B.3: Historical build and local tests passed; CI and clean-revision reproduction outstanding.
-- 6B.4: Verify initialization and incremental refresh, schema parity, provenance and failure behavior.
-- 6B.5: Review source rights, coverage, failure behavior and acceptance before feature development in 6C.
+- 6B.4: Merged; same-cutoff refresh and primary CDN recovery demonstrated.
+- 6B.5: Run offline replay, review CI and record remaining operational and rights limitations.
+- 6C: Advanced metrics and point-in-time features; no provider expansion or public data deployment without rights review.
 
 Do not add odds, injuries or player availability as historical features without verifiable point-in-time data. No release is assigned to these inventory and contract checkpoints.
