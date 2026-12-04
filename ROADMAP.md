@@ -14,8 +14,8 @@ The goal is to build a reliable, reproducible NBA forecasting research platform 
 | 4A: Venue review | v0.5.1 | Complete | 137 known neutral games, revised development inputs |
 | 5: Historical evaluation | v0.6.0 | Released | Frozen holdout passed point-estimate gates |
 | 6: Live forecasting | v0.7.0 target | In progress | First forecast and outcome reconciliation succeeded |
-| 6A: Maintainability | No release assigned | Implementation merged; verification pending | Shared services and regression coverage |
-| 6B: Expanded acquisition | Planned | Next research milestone | Provider inventory, point-in-time data and advanced team statistics |
+| 6A: Maintainability | No release assigned | Complete | Shared services and verified architectural equivalence |
+| 6B: Expanded acquisition | No release assigned | In progress | 6B.1 complete; 6B.2 locally verified; 99.9978% historical box-score inventory coverage |
 | 6C: Feature engineering | Planned | Planned | Efficiency, four factors, opponent strength, form and scheduling |
 | 6D–6F: Challenger models | Planned | Planned | Model registry, specialists and comprehensive tabular candidates |
 | 6G: Ensemble evaluation | Planned | Planned | Out-of-sample blending and stacking |
@@ -40,7 +40,19 @@ See [live operations](docs/live-operations.md) and the [full protocol](docs/phas
 
 ## Maintainability (Phase 6A)
 
-The seven implementation checkpoints through Phase 6A.2.7 are merged. Phase 6A.2.8–9 require the exact synthetic equivalence comparison, full no-skip test suite, lint and format checks, and CI review. Record the actual evidence in [architecture closeout](docs/architecture-closeout.md). Keep the live pilot separate. Once the closeout gate passes, stop broad refactoring and begin the research and GUI milestones. Package version remains 0.6.0; future release numbers will be assigned in actual release order, not independently per parallel branch.
+Phase 6A is complete. Implementation and acceptance evidence are recorded in [architecture closeout](docs/architecture-closeout.md). Keep the frozen live pilot separate from ongoing research. Broad refactoring is complete; further architectural changes should address concrete research requirements. Package version remains 0.6.0. Future release numbers will be assigned in actual release order, not independently per parallel branch.
+
+## Expanded acquisition (Phase 6B)
+
+| Checkpoint | Status | Scope |
+| --- | --- | --- |
+| 6B.1 | Complete | Offline historical box-score inventory (PR #22) |
+| 6B.2 | Locally verified; PR and CI pending | Coverage analysis, candidate statistical contract, missingness and provider gaps |
+| 6B.3 | Planned | Versioned historical team/opponent statistical inputs and provenance |
+| 6B.4 | Planned | Current-season statistical acquisition and point-in-time parity |
+| 6B.5 | Planned | Source rights, coverage, failure behavior and acquisition acceptance |
+
+See the [Phase 6B documentation](docs/phase-6b.md) and [candidate statistical contract](docs/traditional-statistics-contract.md). The inventory verified 40 completed seasons; 46,287 of 46,288 games passed the inventory checks. One affected game remains unsuitable for advanced statistics until a verified correction is available. Inventory usability does not establish final feature eligibility. Keep the original game outcomes and source records intact.
 
 ## Next modeling research (proposed)
 
@@ -56,7 +68,7 @@ Historical holdout outcomes are already known. Do not tune on them and then clai
 
 ## Dashboard and production
 
-Start the GUI in parallel with expanded data research after the architecture acceptance gate:
+Start the GUI in parallel with expanded data research now that the architecture acceptance gate has passed:
 
 | Milestone | Scope | Acceptance |
 | --- | --- | --- |
