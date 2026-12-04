@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-Implementation merged; final verification pending. This is a research-code maintenance milestone, not a new model release or a completed live experiment.
+Complete: implementation merged and acceptance evidence recorded. This is a research-code maintenance milestone, not a new model release or a completed live experiment.
 
 | Reference | Commit |
 | --- | --- |
@@ -10,7 +10,7 @@ Implementation merged; final verification pending. This is a research-code maint
 | Refactored implementation | `58ea578a98e3fe59b7b547e3447c8c9568442446` |
 | Frozen live pilot (unchanged) | `fc707622d57f51dfcd101d48a81002f8e8586caf` |
 
-Merged PRs: #13 duplicate tests; #14 artifact utilities; #15 Elo; #16 inference; #17 evaluation; #18 acquisition; #19 workflow boundaries. GitHub's comparison of the baseline and refactored commits reports 16 changed production files, 281 lines added and 269 removed (net +12). The goal is less duplicated logic and lower coupling, not a net line-count reduction. The project and dependency-lock blobs are unchanged. The 225-test baseline reported 78% coverage; 281 tests is the expected post-refactor count, not a verified result.
+Merged PRs: #13 duplicate tests; #14 artifact utilities; #15 Elo; #16 inference; #17 evaluation; #18 acquisition; #19 workflow boundaries. GitHub's comparison of the baseline and refactored commits reports 16 changed production files, 281 lines added and 269 removed (net +12). The goal is less duplicated logic and lower coupling, not a net line-count reduction. The project and dependency-lock blobs are unchanged. The 225-test baseline reported 78% coverage; the post-refactor suite collected and passed 281 tests with 80% coverage.
 
 ## Acceptance procedure
 
@@ -28,13 +28,13 @@ The equivalence tool compares committed implementations with synthetic inputs in
 
 ## Acceptance evidence
 
-- [x] Ten of ten equivalence sections match on actual Git commits.
-- [x] Full repository test suite passes (expected 281 cases), no failures or skips.
-- [x] Coverage reviewed against the 78% baseline.
-- [x] Ruff lint and format checks pass.
-- [x] Windows and Linux CI pass.
+- [x] Ten of ten equivalence sections matched exactly on actual Git commits.
+- [x] Full repository test suite: 281 passed in 16.96 seconds on Windows, Python 3.13.5; no failures or skips.
+- [x] Coverage reviewed: 80%, up from 78%.
+- [x] Ruff lint and format checks passed (63 files already formatted).
+- [x] Windows and Linux CI passed on the merged documentation commit `c5597090aafa090f99cdd02f85103ca2cc4d73b2` ([run](https://github.com/jeffhb60/special-octo-waddle/actions/runs/47031032072)).
 
-Record actual candidate commit, comparison result, test count, coverage, runtime and CI links here before marking the milestone complete. Exact synthetic comparisons are evidence for the exercised inputs, not proof of equivalence for all inputs. The existing frozen live pilot and historical reproduction archives must remain unchanged.
+The equivalence verifier compared baseline `49012689e71ad6262e0480455b98b710992aa7ee` with candidate `d1cc9eff469d9bdd8c5be11a0a8b7fe61a498aad` (PR #20). PR #21 merged the closeout documentation; the next research commit records these verified results. Exact synthetic comparisons are evidence for the exercised inputs, not proof of equivalence for all inputs. The existing frozen live pilot and historical reproduction archives must remain unchanged.
 
 ## Handoff
 
