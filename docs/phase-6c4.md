@@ -1,6 +1,7 @@
 # Phase 6C.4 — Opponent-adjusted strength and matchup construction
 
-Status: implementation candidate. Local locked integration, CI, full-corpus runtime,
+Status: 445 local tests passed in 46.96 seconds; Ruff passed (82 Python files).
+Implementation present on main. Remote CI review, full-corpus runtime,
 real metric coverage, Phase 6B.5 clean replay and source permission remain acceptance
 gates. Contract `matchup-features-v1`. No model training, provider requests, feature
 publication, frozen feature v1 changes or release changes. This checkpoint delivers
@@ -161,10 +162,11 @@ before production. No provider data were acquired or materialized.
 
 - [x] Versioned matchup API, opponent adjustment and cohort policy.
 - [x] Reduced synthetic regression tests pass.
-- [ ] Full locked local Ruff/tests and CI.
+- [x] Full locked local Ruff/tests: 445 passed; no skips.
+- [ ] Independent remote CI review.
 - [ ] Authorized metric artifacts, verified actual target schedule and baseline
   eligibility sources, full-corpus runtime, reproducibility and coverage review.
-- [ ] 6C.5 acceptance before challenger model training.
+- [ ] [6C.5 acceptance](phase-6c5.md) before challenger model training.
 
 The fixed 5/10/20 windows, 80% threshold, five-game opponent minimum, 48-hour snapshot
 age, simple additive adjustment and development years are predeclared research
