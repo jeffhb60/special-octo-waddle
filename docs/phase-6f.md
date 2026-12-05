@@ -180,3 +180,12 @@ uv run --locked python -m nba_forecasting.tabular_evaluation `
   games. Keep winner and margin tasks distinct. No automatic activation. Plan
   calibration, final fit, production serialization and independent prospective
   evaluation separately after research acceptance.
+
+## Local verification update
+
+Phase 6F passed all 31 new tests (69.25 s) and all 557 locked tests
+(180.45 s), with no skips or failures. Ruff check passed and all 93 Python
+files were formatted. The feature branch was based on the merged 6E main
+commit `fb707c2`. The 6F modules and documentation are now present on remote
+main. Remote CI logs and real-data acceptance were not independently reviewed.
+See [Phase 6G](phase-6g.md) for the nested chronological ensemble policy.
