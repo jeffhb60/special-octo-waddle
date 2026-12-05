@@ -1,6 +1,6 @@
 # Phase 6C.3 — Rolling team performance features
 
-Status: implementation candidate, pending locked local verification. Contract:
+Status: local locked verification passed (416 tests in 36.10 seconds, Ruff clean, 80 files formatted); implementation present on main. Contract:
 `rolling-team-features-v1`. This checkpoint implements read-only in-memory team-level
 feature generation from the 6C.2 metric archive. No real-data build is claimed.
 Matchup assembly, schedule features, opponent adjustment, target labels, matched
@@ -145,3 +145,7 @@ reproducibility across the full accepted dataset before model training. Preserve
 these window policies until a documented research decision changes them. No tuning
 on the previously inspected holdout. Do not treat synthetic tests as proof of real
 coverage, provider rights, production performance or predictive superiority.
+
+6C.4 adds a shared internal cutoff-selection method, a defensive-copy `prior_games`
+accessor and static target venue lookup. Existing rolling output semantics are
+unchanged; see [Phase 6C.4](phase-6c4.md).
