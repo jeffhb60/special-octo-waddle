@@ -1,6 +1,6 @@
 # Phase 6D — Challenger model registry and walk-forward evaluation
 
-Status: implementation candidate. Phase 6C.5 passed 468 local tests. This checkpoint
+Status: implementation present on main; 495 locked local tests passed in 63.36 seconds. Phase 6C.5 passed 468 local tests. This checkpoint
 introduces model registry, matched chronological evaluation and numerical fold
 checkpoints, not a new released model. No provider requests, new dependencies,
 changes to frozen Phase 5/6 artifacts, activation, calibration, or ensemble tuning.
@@ -110,7 +110,9 @@ tests use genuine Parquet and package-qualified production imports. Publication
 tests mock 6C.5 source replay and Git state; no actual full-corpus fitting or
 source replay was performed. Ruff and the complete locked repository are not
 available in the harness. Expected full local suite: 495 tests (468 + 27),
-87 Python files. Record actual local and remote results.
+87 Python files. The subsequent locked Windows run (Python 3.13.5, pytest 9.2.0)
+reported 495 passed in 63.36 seconds, including all 27 new cases. Ruff and remote CI
+results were not supplied in that terminal excerpt; do not infer them from pytest.
 
 ## Conditional real-data use
 
@@ -150,7 +152,12 @@ runtime, memory, actual fold sizes, scores and source rights remain unmeasured.
 - [x] Implement fixed registry, matched folds, training-only transforms, metrics,
   numerical checkpoints, immutable cache and read-only replay.
 - [x] 27 new reduced-harness synthetic tests pass.
-- [ ] Full locked suite, formatting, CI and PR review.
+- [x] Full locked local test suite: 495 passed, including 27 new tests.
+- [ ] Independently reviewed formatting/lint and remote CI evidence.
 - [ ] Real data gates and coverage acceptance; run approved reference experiment,
   verify cached predictions and review actual scores/limitations.
 - [ ] Later specialist/ensemble policy and independent evaluation before activation.
+
+See [Phase 6E](phase-6e.md) for the separate specialist registry and evaluation
+archive. Preserve the original 6D Python modules and archive contract to retain
+numerical replay compatibility. Real-data evaluation remains gated.
