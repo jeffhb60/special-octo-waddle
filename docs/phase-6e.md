@@ -1,7 +1,7 @@
 # Phase 6E — Specialized predictive models
 
-Status: implementation candidate; 31 new synthetic tests and all 27 Phase 6D tests
-passed in the reduced harness (58 total). This is a research implementation, not
+Status: local locked tests passed (526 total; all 31 specialist tests passed).
+31 new synthetic tests and all 27 Phase 6D tests passed in the reduced harness (58 total). This is a research implementation, not
 an accepted NBA-data experiment, model selection decision, or released model.
 
 ## Objective and scope
@@ -177,7 +177,8 @@ coverage remain unmeasured.
 
 - [x] Separate fixed specialist registry and matched evaluation/replay contract.
 - [x] Reduced synthetic suite and existing 6D regression suite pass.
-- [ ] Locked local Ruff/pytest and remote CI pass; reviewed PR merge.
+- [x] Locked local pytest: 526 passed in 97.06 seconds; specialist-only 31 passed in 19.98 seconds.
+- [ ] Local Ruff evidence, remote CI and reviewed PR merge confirmed.
 - [ ] Real data gates and reviewed 6D reference run; actual specialist evaluation,
   coverage, numerical replay and score review.
 - [ ] Phase 6F comprehensive models and Phase 6G chronological ensemble protocol.
