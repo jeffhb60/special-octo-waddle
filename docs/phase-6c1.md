@@ -1,6 +1,8 @@
 # Phase 6C.1 — Advanced postgame metric contract
 
-Status: implementation candidate, pending full local regression suite and review.
+Status: full local verification passed; implementation present on main.
+378 tests passed in 21.98 seconds on Windows, including all 22 new tests;
+Ruff lint passed and 76 Python files passed formatting. Remote CI was not independently reviewed.
 Contract `advanced-game-metrics-v1` consumes paired `traditional-box-score-v1`
 records. The shared traditional transform and validation stay unchanged. The new
 pure functions `derive_metrics` and `coverage_report` perform no I/O and do not
@@ -87,14 +89,14 @@ quarantine, unverified duration, input immutability, ordering, cross-season pair
 provenance, malformed inputs and coverage reporting. The isolated development
 harness passed all 22 plus 19 existing in-memory traditional-statistics tests. It
 used the Phase 6B.3 builder/audit sources and the merged artifacts helper; the full
-locked project and real Parquet publication test were unavailable there. The local
-full suite and CI remain outstanding. No real data metric coverage has been measured.
+locked project and real Parquet publication test were unavailable there. The full local suite subsequently passed (378 tests). Remote CI review remains
+outstanding. No real data metric coverage has been measured.
 
 ## Acceptance
 
 - [x] Fix formulas and missingness policy in a versioned research contract.
 - [x] Synthetic metric tests pass in isolated harness.
-- [ ] Full local Ruff and no-skip suite pass; record actual totals.
+- [x] Full local Ruff and no-skip suite pass: 378 tests, 21.98 seconds, 76 formatted files.
 - [ ] PR review and CI pass.
 - [ ] Phase 6B.5 replay evidence and appropriate source permission before authorized
   metric artifact materialization (6C.2).
