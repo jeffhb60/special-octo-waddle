@@ -14,7 +14,7 @@ acceptance gates unless actual reports and permissions establish otherwise.
 | 6C.2 | 393 local tests passed; implementation present on main; authorized build pending | [Versioned metric artifacts and per-season coverage](phase-6c2.md) from authorized inputs; preserve source and snapshot provenance |
 | 6C.3 | 416 local tests passed; implementation present on main | [Rolling team features, weighting, history readiness and strict snapshot selection](phase-6c3.md) |
 | 6C.4 | 445 local tests passed; implementation present on main | [Opponent-adjusted strength, scheduling, matchup construction and matched development cohorts](phase-6c4.md) |
-| 6C.5 | Implementation candidate; real-data acceptance pending | [Development artifact, matched baseline, label isolation and reproducibility](phase-6c5.md) |
+| 6C.5 | 468 local tests passed; implementation present on main; real-data acceptance pending | [Development artifact, matched baseline, label isolation and reproducibility](phase-6c5.md) |
 
 These checkpoint subdivisions are proposed engineering decisions, not completed
 milestones. The candidate feature set must be predeclared before evaluation; windows,
@@ -35,3 +35,5 @@ unverified player availability and odds are excluded until explicitly supported.
 No provider calls, model releases, dependency changes, public data distribution or
 frozen pilot changes are authorized by this checkpoint. Use synthetic fixtures for
 software development and demonstrations while source permissions remain unresolved.
+
+See [Phase 6D](phase-6d.md) for the fixed matched challenger registry and evaluation framework. Real-data training remains conditional on the acquisition and feature acceptance gates above.
