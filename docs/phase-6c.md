@@ -1,0 +1,37 @@
+# Phase 6C — Advanced statistical feature engineering
+
+## Objective
+
+Establish a new research feature contract separately from the frozen v1 feature
+pipeline, Phase 5 benchmark and Phase 6 pilot. Do not train or select challengers
+until the feature contract, information boundaries and matched development cohorts
+are accepted. Phase 6B.5 technical replay and source rights are separate outstanding
+acceptance gates unless actual reports and permissions establish otherwise.
+
+| Checkpoint | Status | Scope |
+| --- | --- | --- |
+| 6C.1 | Implementation candidate | [Advanced postgame metric contract and synthetic tests](phase-6c1.md) |
+| 6C.2 | Planned | Versioned metric artifacts and per-season coverage from authorized inputs; preserve source and snapshot provenance |
+| 6C.3 | Planned | Leakage-safe rolling and season-to-date team strength; explicit metric denominators and availability/version selection |
+| 6C.4 | Planned | Opponent-adjusted strength, scheduling, matchup construction and matched development cohorts |
+| 6C.5 | Planned | Independent leakage, reproducibility, coverage and schema acceptance before Phase 6D |
+
+These checkpoint subdivisions are proposed engineering decisions, not completed
+milestones. The candidate feature set must be predeclared before evaluation; windows,
+minimum history, weighting, missingness policy, temporal cutoff and cohort eligibility
+must be defined in the relevant contracts. Do not tune on the previously examined
+Phase 5 holdout or compare different cohorts without explicit coverage reporting.
+
+## Temporal boundary
+
+The metric table contains postgame observations, not predictors for its own games.
+For current-season replay, use only versions observed strictly before the forecast
+cutoff, and dates strictly earlier than the target Eastern calendar date. Do not
+substitute latest revised observations in an earlier forecast. Historical cache
+retrieval timestamps are not original publication timestamps; any historical
+availability assumption must be stated and tested separately. Same-day observations,
+unverified player availability and odds are excluded until explicitly supported.
+
+No provider calls, model releases, dependency changes, public data distribution or
+frozen pilot changes are authorized by this checkpoint. Use synthetic fixtures for
+software development and demonstrations while source permissions remain unresolved.
