@@ -1,7 +1,8 @@
 # Phase 6C.2 — Versioned advanced metric artifacts
 
-Status: implementation candidate; synthetic artifact tests and local integration
-verification pending. Real source materialization is conditional on clean Phase 6B.5
+Status: implementation present on main; 393 local tests passed in 34.77 seconds,
+including 15 new artifact tests. Ruff lint passed; all 78 Python files formatted.
+Remote CI has not been independently reviewed. Real source materialization is conditional on clean Phase 6B.5
 replay evidence and actual permission to use the source data. The frozen live checkout
 (including its older CDN request implementation) is intentionally unchanged.
 
@@ -120,7 +121,7 @@ them. The build does not authorize distribution, public hosting or provider requ
 
 - [x] Implement separate versioned metric partitions and seasonal coverage.
 - [x] Synthetic logic tests pass in reduced harness.
-- [ ] Full local locked tests, lint and format pass; record actual results.
+- [x] Full local locked tests: 393 passed in 34.77 seconds, no skips; lint and 78 formatted files.
 - [ ] CI and PR review.
 - [ ] Clean 6B.5 evidence and source permission before materializing actual counts.
 - [ ] Authorized artifact coverage and provenance reviewed before real-data modeling.

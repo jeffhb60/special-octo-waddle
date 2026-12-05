@@ -11,8 +11,8 @@ acceptance gates unless actual reports and permissions establish otherwise.
 | Checkpoint | Status | Scope |
 | --- | --- | --- |
 | 6C.1 | 378 local tests passed; implementation on main | [Advanced postgame metric contract and synthetic tests](phase-6c1.md) |
-| 6C.2 | Implementation candidate | [Versioned metric artifacts and per-season coverage](phase-6c2.md) from authorized inputs; preserve source and snapshot provenance |
-| 6C.3 | Planned | Leakage-safe rolling and season-to-date team strength; explicit metric denominators and availability/version selection |
+| 6C.2 | 393 local tests passed; implementation present on main; authorized build pending | [Versioned metric artifacts and per-season coverage](phase-6c2.md) from authorized inputs; preserve source and snapshot provenance |
+| 6C.3 | Implementation candidate | [Rolling team features, weighting, history readiness and strict snapshot selection](phase-6c3.md) |
 | 6C.4 | Planned | Opponent-adjusted strength, scheduling, matchup construction and matched development cohorts |
 | 6C.5 | Planned | Independent leakage, reproducibility, coverage and schema acceptance before Phase 6D |
 
