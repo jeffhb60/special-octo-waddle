@@ -215,8 +215,8 @@ class RollingHistory:
             self._snapshots.append((frame, _groups(frame), identities))
             previous = identities
 
-    def features(self, *, game_id, team_id, season, game_date, cutoff_utc):
-        """Target-only metadata in; no outcome, box score or same-day history in features."""
+    def _select_history(self, *, game_id, team_id, season, game_date, cutoff_utc):
+        """Shared cutoff and identity validation for team and matchup features."""
         day, season = _day(game_date), _season(season)
         cutoff = artifacts._utc(cutoff_utc)
         if cutoff.astimezone(ET).date() != day:
@@ -267,6 +267,38 @@ class RollingHistory:
             "input_manifest_sha256": digest,
             "latest_history_date": str(prior.game_date.iloc[-1]) if not prior.empty else None,
         }
+        return result, prior, frame, day
+
+    def prior_games(self, **target):
+        """Return a defensive copy of only same-season, strictly prior-day observations."""
+        result, _, frame, day = self._select_history(**target)
+        prior = frame.loc[
+            frame.season.eq(result["season"])
+            & frame.game_date.lt(day)
+            & frame.game_id.ne(result["game_id"])
+        ]
+        return prior.copy(deep=True)
+
+    def target_venue(self, **target):
+        """Read only static role/venue metadata for a target present in the selected archive."""
+        result, _, frame, _ = self._select_history(**target)
+        pair = frame.loc[frame.game_id.eq(result["game_id"])]
+        if pair.empty:
+            return None
+        if pair.venue_classification.nunique(dropna=False) != 1:
+            raise ValueError("Target venue classification disagrees within pair")
+        home = pair.loc[pair.nominal_role.eq("home").fillna(False), "team_id"]
+        return pair.venue_classification.iloc[0], home.iloc[0] if len(home) == 1 else None
+
+    def features(self, *, game_id, team_id, season, game_date, cutoff_utc):
+        """Target-only metadata in; no outcome, box score or same-day history in features."""
+        result, prior, _, _ = self._select_history(
+            game_id=game_id,
+            team_id=team_id,
+            season=season,
+            game_date=game_date,
+            cutoff_utc=cutoff_utc,
+        )
         for label, size in WINDOWS:
             result.update({f"{label}_{key}": value for key, value in _window(prior, size).items()})
         return result
