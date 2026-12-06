@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from datetime import datetime, time, timezone
 import logging
+import os
 from pathlib import Path
 import tempfile
 from time import monotonic
@@ -12,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from . import build_advanced_metrics as metric_artifacts
+from . import feature_progress
 from . import matchup_features as matchup
 from . import rolling_features as rolling
 from .artifacts import read_json, sha256, write_json
@@ -207,14 +209,15 @@ def _coverage(cohort):
     }
 
 
-def assemble(history, historical, baseline_export):
+def assemble(history, historical, baseline_export, *, workers=1, execution=None):
     """Create outcome-free candidate and matched matrices, with separate target labels."""
+    LOG.info("[INPUT] Enumerating development targets and reconciling baseline")
     targets, universe, ambiguous = target_universe(historical)
     baseline = reconcile_baseline(baseline_export, universe)
-    chunks = []
-    for season, part in targets.groupby("season", sort=True):
-        LOG.info("Building development features: %s (%d targets)", season, len(part))
-        chunks.append(matchup.matchups(history, part))
+    chunks = feature_progress.build_candidates(
+        history, targets, workers=workers, execution=execution
+    )
+    LOG.info("[CHECK] Reconciling candidates, eligibility and matched datasets")
     candidates = (
         pd.concat(chunks, ignore_index=True)
         .sort_values(["game_date", "game_id"])
@@ -273,6 +276,7 @@ def assemble(history, historical, baseline_export):
         )
         _finite(frame, columns)
     report = _coverage(ledger)
+    LOG.info("[CHECK] Recomputing historical prefix audits")
     report["prefix_audited_game_ids"] = _prefix_audit(historical, candidates, targets)
     report["folds"] = []
     for validation in SEASONS[7:]:
@@ -370,6 +374,7 @@ def _code_hashes():
         name: sha256(Path(__file__).with_name(name))
         for name in (
             "accept_advanced_features.py",
+            "feature_progress.py",
             "matchup_features.py",
             "rolling_features.py",
             "build_advanced_metrics.py",
@@ -386,9 +391,21 @@ def _code_hashes():
     }
 
 
-def run(root, metric_path, baseline_root, output, *, verify_existing=False):
+def run(root, metric_path, baseline_root, output, *, verify_existing=False, workers=None):
     """Build or replay on a clean research revision; no network, no training."""
     started = monotonic()
+    limit = feature_progress.worker_limit(workers)
+    execution = {
+        "requested_workers": workers,
+        "logical_cpu_count": os.cpu_count(),
+        "available_cpu_count": feature_progress.available_cpus(),
+        "worker_limit": limit,
+    }
+    LOG.info(
+        "[START] Advanced feature %s | worker limit: %d",
+        "replay" if verify_existing else "build",
+        limit,
+    )
     root, metric_path, baseline_root, output = map(
         lambda p: Path(p).resolve(), (root, metric_path, baseline_root, output)
     )
@@ -415,11 +432,13 @@ def run(root, metric_path, baseline_root, output, *, verify_existing=False):
             or metric_manifest.get("acceptance_git", {}).get("working_tree_dirty") is not False
         ):
             raise ValueError("Accepted authorized metric artifact required")
+        LOG.info("[INPUT] Verifying metric archive and historical observations")
         history = rolling.load_metric_history(metric_path, assume_historical_prior_day=True)
         historical = pd.read_parquet(metric_path / "historical.parquet", engine="pyarrow")
+        LOG.info("[INPUT] Verifying frozen baseline export and source bindings")
         baseline, record = _baseline(baseline_root)
         _source_match(historical, record)
-        frames, report = assemble(history, historical, baseline)
+        frames, report = assemble(history, historical, baseline, workers=limit, execution=execution)
         if set(report["by_season"]) != set(SEASONS) or any(
             not item["matched_games"] for item in report["by_season"].values()
         ):
@@ -451,13 +470,21 @@ def run(root, metric_path, baseline_root, output, *, verify_existing=False):
                 raise ValueError("Research environment changed during acceptance")
 
         if verify_existing:
+            LOG.info("[CHECK] Comparing rebuilt features with archived outputs")
             result = _compare(output, frames, report, bindings)
             recheck()
-            return dict(result, replay_verified=True, replay_elapsed_seconds=monotonic() - started)
+            LOG.info("[PASS] Replay verified | elapsed %.1f seconds", monotonic() - started)
+            return dict(
+                result,
+                replay_verified=True,
+                replay_elapsed_seconds=monotonic() - started,
+                replay_execution=execution,
+            )
         with tempfile.TemporaryDirectory(dir=base, prefix=".features-") as tmp:
             stage = Path(tmp) / "dataset"
             stage.mkdir()
             for name, frame in frames.items():
+                LOG.info("[WRITE] %s (%s rows)", name, f"{len(frame):,}")
                 frame.to_parquet(stage / name, engine="pyarrow", index=False)
                 _compare_table(name, frame, pd.read_parquet(stage / name, engine="pyarrow"))
             write_json(stage / "coverage.json", report)
@@ -467,14 +494,17 @@ def run(root, metric_path, baseline_root, output, *, verify_existing=False):
                 "git": git,
                 "created_at_utc": utc_timestamp(),
                 "elapsed_seconds": monotonic() - started,
+                "execution": execution,
                 "scope": "historical development only; assumed prior-day availability; no model training",
                 "files": {name: sha256(stage / name) for name in FILES},
             }
             write_json(stage / "manifest.json", result)
+            LOG.info("[CHECK] Rechecking inputs before atomic publication")
             recheck()
             if output.exists() or output.is_symlink():
                 raise FileExistsError(output)
             stage.rename(output)
+        LOG.info("[PASS] Dataset published | elapsed %.1f seconds", monotonic() - started)
         return result
     finally:
         lock.rmdir()
@@ -484,6 +514,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--metrics", type=Path, required=True)
     parser.add_argument("--baseline-root", type=Path, required=True)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Maximum feature worker processes (default: up to 8 available logical CPUs)",
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path)
     mode.add_argument("--verify-existing", type=Path)
@@ -496,8 +532,9 @@ def main():
             args.baseline_root,
             args.output or args.verify_existing,
             verify_existing=args.verify_existing is not None,
+            workers=args.workers,
         )
-    except (OSError, ValueError, KeyError, TypeError, AssertionError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AssertionError, RuntimeError) as exc:
         parser.exit(1, f"Advanced feature acceptance failed: {exc}\n")
     print(f"Artifact version: {report['artifact_version']}")
     print(f"Replay verified: {report.get('replay_verified', False)}")
