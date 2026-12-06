@@ -253,7 +253,7 @@ def synthetic_build(tmp_path, monkeypatch, assembled):
     monkeypatch.setattr(acceptance, "SEASONS", ("2020-21",))
     # The full feature assembly was exercised separately; avoid rebuilding it
     # multiple times in publication-only tests.
-    monkeypatch.setattr(acceptance, "assemble", lambda *args: (tables, report))
+    monkeypatch.setattr(acceptance, "assemble", lambda *args, **kwargs: (tables, report))
     return root, metrics, root, root / "artifacts/advanced_features/v1"
 
 
