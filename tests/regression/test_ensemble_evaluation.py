@@ -240,7 +240,7 @@ def test_publication_gates(ensemble_archive, monkeypatch, fault):
     elif fault == "note":
         kwargs["review_note"] = " "
     elif fault == "upstream":
-        monkeypatch.setattr(tabular, "verify_run", lambda *a: {"verified": False})
+        monkeypatch.setattr(tabular, "verify_run", lambda *a, **kw: {"verified": False})
     else:
         monkeypatch.setattr(acceptance, "run", lambda *a, **kw: {"replay_verified": False})
     with pytest.raises(ValueError):
