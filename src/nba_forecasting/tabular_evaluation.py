@@ -1,6 +1,7 @@
 """Phase 6F: matched nonlinear OOF evaluation and read-only deterministic refit."""
 
 import argparse
+import logging
 import hashlib
 import json
 from pathlib import Path
@@ -18,9 +19,10 @@ from sklearn.metrics import (
     mean_squared_error,
     roc_auc_score,
 )
-from threadpoolctl import threadpool_limits
+from sklearn.exceptions import ConvergenceWarning
 
 from . import accept_advanced_features as acceptance
+from . import training_progress
 from . import challenger_evaluation as reference
 from . import specialist_evaluation as specialists
 from . import tabular_registry as registry
@@ -91,46 +93,38 @@ def _array_digest(array):
     return digest.hexdigest()
 
 
-def evaluate(baseline, challenger, labels, prior):
+def evaluate(baseline, challenger, labels, prior, *, workers=1, execution=None):
     """Fit only earlier seasons; reference/specialist predictions are scoring-only."""
     prior = _prior_rows(baseline, challenger, labels, prior)
     labels = labels.reset_index(drop=True)
     data = challenger[list(registry.MATCHUP_NUMERIC)].reset_index(drop=True)
-    folds, chunks = [], []
-    # One thread for deterministic refitting and bounded CPU use (sklearn dependency).
-    with threadpool_limits(limits=1):
-        for season in reference.VALIDATION:
-            train, valid, meta = specialists._fold_metadata(labels, season)
-            x_train = data.loc[train].to_numpy(dtype=float)
-            x_valid = data.loc[valid].to_numpy(dtype=float)
-            output = prior.loc[prior.season.eq(season)].copy()
-            recipes = {}
-            for c in registry.CANDIDATES:
-                y = labels.loc[train, "home_win" if c.task == "winner" else "mov"].to_numpy()
-                model = registry.create(c)
-                model.fit(x_train, y)
-                if c.task == "winner":
-                    if list(model.classes_) != [0, 1]:
-                        raise ValueError("Unexpected winner classes")
-                    prediction = model.predict_proba(x_valid)[:, 1]
-                else:
-                    prediction = model.predict(x_valid)
-                output[c.name] = prediction
-                recipes[c.name] = {
-                    "parameters": model.get_params(deep=False),
-                    "training_labels_sha256": _array_digest(y),
-                    "predictions_sha256": _array_digest(prediction),
-                }
-            folds.append(
-                {
-                    **meta,
-                    "training_features_sha256": _array_digest(x_train),
-                    "validation_features_sha256": _array_digest(x_valid),
-                    "recipes": recipes,
-                    "scores": _scores(output),
-                }
-            )
-            chunks.append(output)
+    folds, chunks, jobs, contexts = [], [], [], []
+    for season in reference.VALIDATION:
+        train, valid, meta = specialists._fold_metadata(labels, season)
+        x_train = np.ascontiguousarray(data.loc[train].to_numpy(dtype=float))
+        x_valid = np.ascontiguousarray(data.loc[valid].to_numpy(dtype=float))
+        output = prior.loc[prior.season.eq(season)].copy()
+        for c in registry.CANDIDATES:
+            y = labels.loc[train, "home_win" if c.task == "winner" else "mov"].to_numpy()
+            jobs.append(training_progress.job("tabular", season, c, x_train, x_valid, y))
+        contexts.append((season, meta, output, x_train, x_valid))
+    results = training_progress.run_fits(jobs, workers=workers, execution=execution)
+    for season, meta, output, x_train, x_valid in contexts:
+        recipes = {}
+        for c in registry.CANDIDATES:
+            prediction, record = results[season, c.name]
+            output[c.name] = prediction
+            recipes[c.name] = record
+        folds.append(
+            {
+                **meta,
+                "training_features_sha256": _array_digest(x_train),
+                "validation_features_sha256": _array_digest(x_valid),
+                "recipes": recipes,
+                "scores": _scores(output),
+            }
+        )
+        chunks.append(output)
     oof = pd.concat(chunks, ignore_index=True)
     pd.testing.assert_frame_equal(oof[list(specialists.OUTPUT_COLUMNS)], prior, check_exact=True)
     return oof, folds, _scores(oof)
@@ -214,8 +208,11 @@ def run(
     expected_reference_digest,
     expected_specialist_digest,
     review_note,
+    workers=1,
 ):
     """Only approved, replay-verified inputs may enter the real-data training entry point."""
+    execution = {"requested_workers": workers}
+    workers = training_progress.feature_progress.worker_limit(workers)
     root, features, metric_path, baseline_root, reference_run, specialist_run, output = map(
         lambda p: Path(p).resolve(),
         (root, features, metric_path, baseline_root, reference_run, specialist_run, output),
@@ -235,7 +232,9 @@ def run(
         raise ValueError("Output must be a new direct child of tabular_runs")
     paths = (features, reference_run, specialist_run)
     matrices, prior, bindings = _inputs(*paths, expected=expected)
-    replay = acceptance.run(root, metric_path, baseline_root, features, verify_existing=True)
+    replay = acceptance.run(
+        root, metric_path, baseline_root, features, verify_existing=True, workers=workers
+    )
     if (
         replay.get("replay_verified") is not True
         or replay["bindings"] != bindings[0][0]["bindings"]
@@ -255,7 +254,7 @@ def run(
     try:
         if output.exists() or output.is_symlink():
             raise FileExistsError(output)
-        oof, folds, scores = evaluate(*matrices, prior)
+        oof, folds, scores = evaluate(*matrices, prior, workers=workers, execution=execution)
         with tempfile.TemporaryDirectory(dir=base, prefix=".tabular-") as tmp:
             stage = Path(tmp) / "run"
             stage.mkdir()
@@ -274,6 +273,7 @@ def run(
                 "specialist_manifest_sha256": expected[2],
                 "feature_replay_verified": True,
                 "prior_replay_verified": True,
+                "execution": execution,
                 "review_note": review_note.strip(),
                 "oof_games": len(oof),
                 "scope": "development only; fold recipes, not fitted model binaries",
@@ -289,7 +289,7 @@ def run(
         lock.rmdir()
 
 
-def verify_run(features, reference_run, specialist_run, output):
+def verify_run(features, reference_run, specialist_run, output, *, workers=1):
     """Read-only refit: compare all predictions, recipe digests, scores and identities."""
     features, reference_run, specialist_run, output = map(
         Path, (features, reference_run, specialist_run, output)
@@ -313,7 +313,7 @@ def verify_run(features, reference_run, specialist_run, output):
         )
     ]
     matrices, prior, bindings = _inputs(*paths, expected=expected)
-    oof, folds, scores = evaluate(*matrices, prior)
+    oof, folds, scores = evaluate(*matrices, prior, workers=workers)
     if len(oof) != manifest["oof_games"]:
         raise ValueError("Tabular OOF count mismatch")
     for name, value in _records(oof, folds, scores).items():
@@ -344,13 +344,24 @@ def main():
     for name in ("feature", "reference", "specialist"):
         parser.add_argument(f"--expected-{name}-sha256")
     parser.add_argument("--review-note")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Worker processes (default: up to 8 available logical CPUs)",
+    )
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     try:
         if args.verify_existing:
             print(
                 json.dumps(
                     verify_run(
-                        args.features, args.reference_run, args.specialist_run, args.verify_existing
+                        args.features,
+                        args.reference_run,
+                        args.specialist_run,
+                        args.verify_existing,
+                        workers=args.workers,
                     ),
                     indent=2,
                 )
@@ -381,10 +392,19 @@ def main():
             expected_reference_digest=args.expected_reference_sha256,
             expected_specialist_digest=args.expected_specialist_sha256,
             review_note=args.review_note,
+            workers=args.workers,
         )
         print(f"Tabular development OOF games: {report['oof_games']}")
         return 0
-    except (OSError, ValueError, KeyError, TypeError, AssertionError) as exc:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AssertionError,
+        ConvergenceWarning,
+        RuntimeError,
+    ) as exc:
         parser.exit(1, f"Tabular evaluation failed: {exc}\n")
 
 

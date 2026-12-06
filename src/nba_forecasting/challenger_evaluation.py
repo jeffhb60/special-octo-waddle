@@ -1,13 +1,13 @@
 """Phase 6D: fixed matched walk-forward controls and immutable research evidence."""
 
 import argparse
+import logging
 from datetime import date
 import hashlib
 import json
 from pathlib import Path
 import re
 import tempfile
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -16,6 +16,7 @@ from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, mean_abs
 from sklearn.metrics import mean_squared_error, roc_auc_score
 
 from . import accept_advanced_features as acceptance
+from . import training_progress
 from . import challenger_registry as registry
 from .artifacts import read_json, sha256, write_json
 from .config import ROOT, artifact_paths
@@ -152,7 +153,7 @@ def _scores(predictions):
     return result
 
 
-def evaluate(baseline, challenger, labels):
+def evaluate(baseline, challenger, labels, *, workers=1, execution=None):
     """Pure fixed-policy evaluation. Test with fabricated data; no artifact I/O."""
     validate_inputs(baseline, challenger, labels)
     matrices = {
@@ -160,7 +161,7 @@ def evaluate(baseline, challenger, labels):
         "challenger": challenger.reset_index(drop=True),
     }
     labels = labels.reset_index(drop=True)
-    folds, chunks = [], []
+    folds, chunks, jobs, contexts = [], [], [], []
     for season in VALIDATION:
         train = labels.season.lt(season)
         valid = labels.season.eq(season)
@@ -173,30 +174,18 @@ def evaluate(baseline, challenger, labels):
         output["validation_season"] = season
         output["constant_home"] = float(tr.home_win.mean())
         output["median_margin"] = float(tr.mov.median())
-        checkpoints = {}
         for candidate in registry.CANDIDATES:
             data = matrices[candidate.feature_set][list(candidate.columns)]
-            x_train, x_valid = (
-                data.loc[train].to_numpy(dtype=float),
-                data.loc[valid].to_numpy(dtype=float),
-            )
+            x_train = data.loc[train].to_numpy(dtype=float)
+            x_valid = data.loc[valid].to_numpy(dtype=float)
             y = tr.home_win if candidate.task == "winner" else tr.mov
-            pipe = registry.create(candidate)
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", ConvergenceWarning)
-                pipe.fit(x_train, y)
-            prediction = (
-                pipe.predict_proba(x_valid)[:, 1]
-                if candidate.task == "winner"
-                else pipe.predict(x_valid)
-            )
-            checkpoint = _checkpoint(pipe)
-            np.testing.assert_allclose(
-                prediction,
-                predict_checkpoint(checkpoint, x_valid, candidate.task),
-                rtol=1e-10,
-                atol=1e-10,
-            )
+            jobs.append(training_progress.job("linear", season, candidate, x_train, x_valid, y))
+        contexts.append((season, tr, va, output))
+    results = training_progress.run_fits(jobs, workers=workers, execution=execution)
+    for season, tr, va, output in contexts:
+        checkpoints = {}
+        for candidate in registry.CANDIDATES:
+            prediction, checkpoint = results[season, candidate.name]
             output[candidate.name] = prediction
             checkpoints[candidate.name] = checkpoint
         chunks.append(output)
@@ -224,6 +213,8 @@ def _code_hashes():
     names = (
         "challenger_registry.py",
         "challenger_evaluation.py",
+        "training_progress.py",
+        "feature_progress.py",
         "accept_advanced_features.py",
         "matchup_features.py",
         "rolling_features.py",
@@ -234,8 +225,12 @@ def _code_hashes():
     return {name: sha256(Path(__file__).with_name(name)) for name in names}
 
 
-def run(root, features, metric_path, baseline_root, output, *, expected_digest, review_note):
+def run(
+    root, features, metric_path, baseline_root, output, *, expected_digest, review_note, workers=1
+):
     """Real-data entry point: explicitly approved exact replay, then fit and publish."""
+    execution = {"requested_workers": workers}
+    workers = training_progress.feature_progress.worker_limit(workers)
     root, features, metric_path, baseline_root, output = map(
         lambda p: Path(p).resolve(), (root, features, metric_path, baseline_root, output)
     )
@@ -267,7 +262,9 @@ def run(root, features, metric_path, baseline_root, output, *, expected_digest, 
 
     recheck()
     # Replay against original authorized metric and verified v1 source, not a self-attested flag.
-    replay = acceptance.run(root, metric_path, baseline_root, features, verify_existing=True)
+    replay = acceptance.run(
+        root, metric_path, baseline_root, features, verify_existing=True, workers=workers
+    )
     if replay.get("replay_verified") is not True or replay["bindings"] != manifest["bindings"]:
         raise ValueError("6C.5 replay not verified")
     recheck()
@@ -282,7 +279,7 @@ def run(root, features, metric_path, baseline_root, output, *, expected_digest, 
     try:
         if output.exists() or output.is_symlink():
             raise FileExistsError(output)
-        oof, folds, scores = evaluate(*matrices)
+        oof, folds, scores = evaluate(*matrices, workers=workers, execution=execution)
         with tempfile.TemporaryDirectory(dir=base, prefix=".challenger-") as tmp:
             stage = Path(tmp) / "run"
             stage.mkdir()
@@ -316,6 +313,7 @@ def run(root, features, metric_path, baseline_root, output, *, expected_digest, 
                 "code_sha256": code,
                 "feature_manifest_sha256": digest,
                 "feature_replay_verified": True,
+                "execution": execution,
                 "review_note": review_note.strip(),
                 "oof_games": len(oof),
                 "scope": "development controls only; not independent holdout or activation",
@@ -458,7 +456,14 @@ def main():
         parser.add_argument(f"--{flag}", type=Path)
     parser.add_argument("--expected-manifest-sha256")
     parser.add_argument("--review-note")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Worker processes (default: up to 8 available logical CPUs)",
+    )
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     try:
         if args.verify_existing:
             print(json.dumps(verify_run(args.features, args.verify_existing), indent=2))
@@ -477,8 +482,17 @@ def main():
             args.output,
             expected_digest=args.expected_manifest_sha256,
             review_note=args.review_note,
+            workers=args.workers,
         )
-    except (OSError, ValueError, KeyError, TypeError, AssertionError, ConvergenceWarning) as exc:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AssertionError,
+        ConvergenceWarning,
+        RuntimeError,
+    ) as exc:
         parser.exit(1, f"Challenger evaluation failed: {exc}\n")
     print(f"Development OOF games: {result['oof_games']}")
     return 0

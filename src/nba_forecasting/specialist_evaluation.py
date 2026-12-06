@@ -1,10 +1,10 @@
 """Phase 6E: matched specialist evaluation, portable checkpoints and read-only replay."""
 
 import argparse
+import logging
 import json
 from pathlib import Path
 import tempfile
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -20,6 +20,7 @@ from sklearn.metrics import (
 from sklearn.preprocessing import StandardScaler
 
 from . import accept_advanced_features as acceptance
+from . import training_progress
 from . import challenger_evaluation as reference
 from . import specialist_registry as registry
 from .artifacts import read_json, sha256, write_json
@@ -114,37 +115,27 @@ def _scores(frame):
     return {"reference": controls, "specialists": results, "paired_deltas": deltas}
 
 
-def evaluate(baseline, challenger, labels, reference_oof):
+def evaluate(baseline, challenger, labels, reference_oof, *, workers=1, execution=None):
     """Pure synthetic-testable specialist fitting; reference OOF is scoring-only."""
     ref = _reference_rows(baseline, challenger, labels, reference_oof)
     challenger = challenger.reset_index(drop=True)
     labels = labels.reset_index(drop=True)
-    folds, chunks = [], []
+    folds, chunks, jobs, contexts = [], [], [], []
     for season in reference.VALIDATION:
         train, valid, metadata = _fold_metadata(labels, season)
         output = ref.loc[ref.season.eq(season)].copy()
-        checkpoints = {}
         for spec in registry.SPECIALISTS:
             data = challenger[list(spec.columns)]
             x_train = data.loc[train].to_numpy(dtype=float)
             x_valid = data.loc[valid].to_numpy(dtype=float)
             y = labels.loc[train, "home_win" if spec.task == "winner" else "mov"]
-            pipe = registry.create(spec)
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", ConvergenceWarning)
-                pipe.fit(x_train, y)
-            prediction = (
-                pipe.predict_proba(x_valid)[:, 1]
-                if spec.task == "winner"
-                else pipe.predict(x_valid)
-            )
-            checkpoint = reference._checkpoint(pipe)
-            np.testing.assert_allclose(
-                prediction,
-                reference.predict_checkpoint(checkpoint, x_valid, spec.task),
-                rtol=1e-10,
-                atol=1e-10,
-            )
+            jobs.append(training_progress.job("specialist", season, spec, x_train, x_valid, y))
+        contexts.append((season, metadata, output))
+    results = training_progress.run_fits(jobs, workers=workers, execution=execution)
+    for season, metadata, output in contexts:
+        checkpoints = {}
+        for spec in registry.SPECIALISTS:
+            prediction, checkpoint = results[season, spec.name]
             output[spec.name] = prediction
             checkpoints[spec.name] = checkpoint
         chunks.append(output)
@@ -231,8 +222,11 @@ def run(
     expected_feature_digest,
     expected_reference_digest,
     review_note,
+    workers=1,
 ):
     """Require reviewed authorized inputs, exact source replay and verified 6D controls."""
+    execution = {"requested_workers": workers}
+    workers = training_progress.feature_progress.worker_limit(workers)
     root, features, metric_path, baseline_root, reference_run, output = map(
         lambda p: Path(p).resolve(),
         (root, features, metric_path, baseline_root, reference_run, output),
@@ -256,7 +250,9 @@ def run(
     )
     source, digest = source_binding
     ref, ref_digest = reference_binding
-    replay = acceptance.run(root, metric_path, baseline_root, features, verify_existing=True)
+    replay = acceptance.run(
+        root, metric_path, baseline_root, features, verify_existing=True, workers=workers
+    )
     if replay.get("replay_verified") is not True or replay["bindings"] != source["bindings"]:
         raise ValueError("6C.5 source replay not verified")
 
@@ -273,7 +269,7 @@ def run(
     try:
         if output.exists() or output.is_symlink():
             raise FileExistsError(output)
-        oof, folds, scores = evaluate(*matrices, ref_oof)
+        oof, folds, scores = evaluate(*matrices, ref_oof, workers=workers, execution=execution)
         with tempfile.TemporaryDirectory(dir=base, prefix=".specialists-") as tmp:
             stage = Path(tmp) / "run"
             stage.mkdir()
@@ -297,6 +293,7 @@ def run(
                 "reference_manifest_sha256": ref_digest,
                 "feature_replay_verified": True,
                 "reference_replay_verified": True,
+                "execution": execution,
                 "review_note": review_note.strip(),
                 "oof_games": len(oof),
                 "scope": "development specialists only; no independent holdout or activation",
@@ -387,7 +384,14 @@ def main():
     parser.add_argument("--expected-feature-sha256")
     parser.add_argument("--expected-reference-sha256")
     parser.add_argument("--review-note")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Worker processes (default: up to 8 available logical CPUs)",
+    )
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     try:
         if args.verify_existing:
             print(
@@ -418,8 +422,17 @@ def main():
             expected_feature_digest=args.expected_feature_sha256,
             expected_reference_digest=args.expected_reference_sha256,
             review_note=args.review_note,
+            workers=args.workers,
         )
-    except (OSError, ValueError, KeyError, TypeError, AssertionError, ConvergenceWarning) as exc:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AssertionError,
+        ConvergenceWarning,
+        RuntimeError,
+    ) as exc:
         parser.exit(1, f"Specialist evaluation failed: {exc}\n")
     print(f"Specialist development OOF games: {result['oof_games']}")
     return 0
